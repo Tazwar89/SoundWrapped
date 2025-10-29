@@ -1,35 +1,72 @@
-version: "3.9"
+version: '3.8'
 
 services:
+  # PostgreSQL Database
   db:
-    image: postgres:15
-    ports:
-      - "5433:5432"  # host:container
+    image: postgres:15-alpine
+    container_name: soundwrapped-db
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB:-soundwrapped}
+      POSTGRES_USER: ${POSTGRES_USER:-soundwrapped_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_secure_password}
+    ports:
+      - "5432:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/src/main/resources/db/migration:/docker-entrypoint-initdb.d
+    networks:
+      - soundwrapped-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-soundwrapped_user} -d ${POSTGRES_DB:-soundwrapped}"]
+      interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 5s
 
-  app:
-    build: .
+  # Spring Boot Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: soundwrapped-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-soundwrapped}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-soundwrapped_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-your_secure_password}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${SPRING_JPA_SHOW_SQL:-false}
+      SOUNDCLOUD_API_KEY: ${SOUNDCLOUD_API_KEY}
+    ports:
+      - "8081:8081"
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "8080:8080"
+    networks:
+      - soundwrapped-network
+    volumes:
+      - ./backend/logs:/app/logs
+
+  # React Frontend (when ready)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: soundwrapped-frontend
+    restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
+      REACT_APP_API_BASE_URL: http://localhost:8081/api
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - soundwrapped-network
+
+networks:
+  soundwrapped-network:
+    driver: bridge
 
 volumes:
-  db-data:
+  postgres_data:
