@@ -1,7 +1,7 @@
 # SoundCloud API Configuration
 CLIENT_ID=REDACTED
 CLIENT_SECRET=REDACTED
-REDIRECT_URI=http://localhost:8081/callback
+REDIRECT_URI=http://localhost:8080/callback
 
 # Database Configuration
 POSTGRES_DB=soundwrapped_db
