@@ -31,24 +31,24 @@ public class OAuthCallbackController {
 		try {
 			//Exchange authorization code and persist tokens internally
 			Map<String, Object> tokens = soundWrappedService.exchangeAuthorizationCode(code);
-
 			String accessToken = (String) tokens.get("access_token");
 			String refreshToken = (String) tokens.get("refresh_token");
-
 			//Persist tokens in database via TokenStore
 			tokenStore.saveTokens(accessToken, refreshToken);
 
-			//Redirect to frontend with success message
+			// Pass the access token to the frontend so each user's browser
+        	// holds their own token independently
+        	String frontendUrl = System.getenv().getOrDefault("APP_FRONTEND_BASE_URL", "http://localhost:3000");
 			return ResponseEntity.status(HttpStatus.FOUND)
-				.location(URI.create(System.getenv().getOrDefault("APP_FRONTEND_BASE_URL", "http://localhost:3000") + "?auth=success"))
+				.location(URI.create(frontendUrl + "?auth=success&token=" + accessToken))
 				.build();
 		}
 
 		catch (Exception e) {
-			//Redirect to frontend with error message
-			return ResponseEntity.status(HttpStatus.FOUND)
-				.location(URI.create(System.getenv().getOrDefault("APP_FRONTEND_BASE_URL", "http://localhost:3000") + "?auth=error"))
-				.build();
+			String frontendUrl = System.getenv().getOrDefault("APP_FRONTEND_BASE_URL", "http://localhost:3000");
+        	return ResponseEntity.status(HttpStatus.FOUND)
+            	.location(URI.create(frontendUrl + "?auth=error"))
+            	.build();
 		}
 	}
 }

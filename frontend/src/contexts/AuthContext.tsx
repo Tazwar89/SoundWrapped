@@ -49,7 +49,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       // Real SoundCloud OAuth flow
       const clientId = 'REDACTED' //TODO: Move to backend .env and proxy through backend for better security
-      const redirectUri = encodeURIComponent(import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080') + '/callback'
+      const redirectUri = encodeURIComponent((import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080') + '/callback')
       const scope = '' // Empty scope as required by SoundCloud
       const responseType = 'code'
       const authUrl = `https://api.soundcloud.com/connect?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=${responseType}&scope=${scope}`
@@ -69,6 +69,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const logout = () => {
     setUser(null)
     localStorage.removeItem('user')
+    localStorage.removeItem('accessToken')
     toast.success('Logged out successfully')
   }
 
@@ -100,7 +101,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
-  useEffect(() => {
+  /*useEffect(() => {
     const checkAuthStatus = async () => {
       try {
         // Check if user data exists in localStorage
@@ -129,7 +130,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
 
     checkAuthStatus()
-  }, [])
+  }, [])*/
+useEffect(() => {
+  const authStatus = searchParams.get('auth')
+  const token = searchParams.get('token')
+
+  if (authStatus === 'success' && token) {
+    localStorage.setItem('accessToken', token)  // store for api.ts to use
+    refreshUserData()
+    // Clean the URL
+    window.history.replaceState({}, '', '/')
+  }
+}, [searchParams])
 
   const value: AuthContextType = {
     user,

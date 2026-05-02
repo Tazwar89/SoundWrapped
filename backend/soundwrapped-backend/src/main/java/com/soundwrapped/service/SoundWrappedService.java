@@ -76,6 +76,8 @@ public class SoundWrappedService {
 	private static Map<String, Object> cachedArtistOfTheDay = null;
 	private static LocalDate cachedArtistDate = null;
 
+	private static final ThreadLocal<String> requestScopedToken = new ThreadLocal<String>();
+
 	public SoundWrappedService(
 			TokenStore tokenStore, 
 			RestTemplate restTemplate,
@@ -91,6 +93,14 @@ public class SoundWrappedService {
 		this.activityTrackingService = activityTrackingService;
 		this.lyricsService = lyricsService;
 		this.enhancedArtistService = enhancedArtistService;
+	}
+
+	public static void setRequestScopedToken(String token) {
+    	requestScopedToken.set(token);
+	}
+
+	public static void clearRequestScopedToken() {
+    	requestScopedToken.remove();
 	}
 	
 	/**
@@ -195,19 +205,30 @@ public class SoundWrappedService {
      *
      */
 	public Map<String, Object> makeGetRequestWithRefresh(String url) {
-		String currentAccessToken = tokenStore.getAccessToken();
+		// Prefer per-request token (from user's browser) over global DB token
+    	String tokenToUse = requestScopedToken.get();
 
-		if (currentAccessToken == null) {
+		if (tokenToUse == null)
+        	tokenToUse = tokenStore.getAccessToken();
+
+		if (tokenToUse == null)
+        	throw new ApiRequestException("No access token available. User must authenticate first.");
+
+		//String currentAccessToken = tokenStore.getAccessToken();
+
+		/*if (currentAccessToken == null) {
 			throw new ApiRequestException("No access token available. User must authenticate first.");
-		}
+		}*/
 
 		try {
 			return makeGetRequest(url, tokenStore.getAccessToken());
 		}
+
 		catch (org.springframework.web.client.ResourceAccessException rae) {
 			// Handle timeouts and connection issues
 			throw new ApiRequestException("Request to SoundCloud API timed out or failed to connect: " + rae.getMessage(), rae);
 		}
+
 		catch (HttpClientErrorException htee) {
 			if (htee.getStatusCode() == HttpStatus.UNAUTHORIZED) {
 				try {
@@ -225,10 +246,12 @@ public class SoundWrappedService {
 
 			throw new ApiRequestException("GET request failed: " + htee.getMessage(), htee);
 		}
+
 		catch (ApiRequestException are) {
 			// Re-throw ApiRequestException as-is
 			throw are;
 		}
+
 		catch (Exception e) {
 			// Catch any other exceptions
 			throw new ApiRequestException("Unexpected error during GET request: " + e.getMessage(), e);
