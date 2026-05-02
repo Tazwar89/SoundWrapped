@@ -29,10 +29,16 @@ const HomePage: React.FC = () => {
 
   useEffect(() => {
     const authStatus = searchParams.get('auth')
+    const token = searchParams.get('token')
 
-    if (authStatus === 'success')
+    if (authStatus === 'success') {
+      if (token)
+        localStorage.setItem('accessToken', token)
+
       // Authentication successful - user data will be refreshed automatically
       refreshUserData()
+      window.history.replaceState({}, '', '/')
+    }
   }, [searchParams])
 
   // Fetch currently online users count

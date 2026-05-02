@@ -101,7 +101,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
-  /*useEffect(() => {
+  useEffect(() => {
     const checkAuthStatus = async () => {
       try {
         // Check if user data exists in localStorage
@@ -121,6 +121,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         console.error('Auth check failed:', error)
         // Clear invalid user data
         localStorage.removeItem('user')
+        localStorage.removeItem('accessToken')
         setUser(null)
       }
 
@@ -130,18 +131,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
 
     checkAuthStatus()
-  }, [])*/
-useEffect(() => {
-  const authStatus = searchParams.get('auth')
-  const token = searchParams.get('token')
-
-  if (authStatus === 'success' && token) {
-    localStorage.setItem('accessToken', token)  // store for api.ts to use
-    refreshUserData()
-    // Clean the URL
-    window.history.replaceState({}, '', '/')
-  }
-}, [searchParams])
+  }, [])
 
   const value: AuthContextType = {
     user,
