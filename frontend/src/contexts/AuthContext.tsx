@@ -26,10 +26,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export const useAuth = () => {
   const context = useContext(AuthContext)
-
   if (context === undefined)
     throw new Error('useAuth must be used within an AuthProvider')
-
   return context
 }
 
@@ -46,20 +44,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (_platform: 'soundcloud') => {
     try {
       setIsLoading(true)
-
-      // Real SoundCloud OAuth flow
-      const clientId = 'REDACTED' //TODO: Move to backend .env and proxy through backend for better security
-      const redirectUri = encodeURIComponent((import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080') + '/callback')
-      const scope = '' // Empty scope as required by SoundCloud
-      const responseType = 'code'
-      const authUrl = `https://api.soundcloud.com/connect?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=${responseType}&scope=${scope}`
-
-      // Redirect to SoundCloud OAuth
+      // Fetch the OAuth URL from the backend so the client ID never appears in frontend code.
+      const response = await api.get('/soundcloud/auth-url')
+      const authUrl = response.data?.authUrl
+      if (!authUrl) {
+        toast.error('Could not retrieve login URL. Please try again.')
+        setIsLoading(false)
+        return
+      }
       window.location.href = authUrl
-
-    }
-
-    catch (error) {
+    } catch (error) {
       console.error('Login error:', error)
       toast.error('Failed to initiate login')
       setIsLoading(false)
@@ -75,9 +69,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const refreshUserData = async () => {
     try {
-      // Real API call to get user profile
       const response = await api.get('/soundcloud/profile')
       const profileData = response.data
+
+      // If the backend returns an error object (no token), treat as unauthenticated
+      if (profileData?.error) {
+        setUser(null)
+        localStorage.removeItem('user')
+        localStorage.removeItem('accessToken')
+        return
+      }
 
       const userData: User = {
         id: profileData.id?.toString() || '',
@@ -92,45 +93,42 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       setUser(userData)
       localStorage.setItem('user', JSON.stringify(userData))
-
-    }
-
-    catch (error) {
+    } catch (error) {
       console.error('Failed to refresh user data:', error)
-      // Don't show error toast for this as it might be called frequently
+      // Clear stale state so the user sees the "connect" prompt rather than a broken UI
+      setUser(null)
+      localStorage.removeItem('user')
+      localStorage.removeItem('accessToken')
     }
   }
 
   useEffect(() => {
     const checkAuthStatus = async () => {
       try {
-        // Check if user data exists in localStorage
         const savedUser = localStorage.getItem('user')
+        const savedToken = localStorage.getItem('accessToken')
 
-        if (savedUser) {
-          const userData = JSON.parse(savedUser)
-          setUser(userData)
-        }
-
-        else
-          // Only refresh user data if no saved user exists
+        if (savedUser && savedToken) {
+          // Restore user from cache immediately so the UI is not blank
+          setUser(JSON.parse(savedUser))
+          // Then silently validate the token is still good
           await refreshUserData()
-      }
-
-      catch (error) {
+        } else {
+          // No cached session — user needs to connect
+          setUser(null)
+        }
+      } catch (error) {
         console.error('Auth check failed:', error)
-        // Clear invalid user data
         localStorage.removeItem('user')
         localStorage.removeItem('accessToken')
         setUser(null)
-      }
-
-      finally {
+      } finally {
         setIsLoading(false)
       }
     }
 
     checkAuthStatus()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const value: AuthContextType = {
