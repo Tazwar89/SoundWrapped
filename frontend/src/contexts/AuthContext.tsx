@@ -27,10 +27,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export const useAuth = () => {
   const context = useContext(AuthContext)
-
   if (context === undefined)
     throw new Error('useAuth must be used within an AuthProvider')
-
   return context
 }
 
@@ -48,6 +46,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (_platform: 'soundcloud') => {
     try {
       setIsLoading(true)
+<<<<<<< HEAD
 
       // Fetch OAuth URL from backend — client ID never touches the frontend
       const response = await api.get('/auth/soundcloud/url')
@@ -56,6 +55,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
 
     catch (error) {
+=======
+      // Fetch the OAuth URL from the backend so the client ID never appears in frontend code.
+      const response = await api.get('/soundcloud/auth-url')
+      const authUrl = response.data?.authUrl
+      if (!authUrl) {
+        toast.error('Could not retrieve login URL. Please try again.')
+        setIsLoading(false)
+        return
+      }
+      window.location.href = authUrl
+    } catch (error) {
+>>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
       console.error('Login error:', error)
       toast.error('Failed to initiate login')
       setIsLoading(false)
@@ -71,9 +82,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const refreshUserData = async () => {
     try {
-      // Real API call to get user profile
       const response = await api.get('/soundcloud/profile')
       const profileData = response.data
+
+      // If the backend returns an error object (no token), treat as unauthenticated
+      if (profileData?.error) {
+        setUser(null)
+        localStorage.removeItem('user')
+        localStorage.removeItem('accessToken')
+        return
+      }
 
       const userData: User = {
         id: profileData.id?.toString() || '',
@@ -89,6 +107,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(userData)
       setNeedsReAuth(false)
       localStorage.setItem('user', JSON.stringify(userData))
+<<<<<<< HEAD
     }
 
     catch (error) {
@@ -100,15 +119,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       check on app load.
       */
      setNeedsReAuth(true)
+=======
+    } catch (error) {
+      console.error('Failed to refresh user data:', error)
+      // Clear stale state so the user sees the "connect" prompt rather than a broken UI
+      setUser(null)
+      localStorage.removeItem('user')
+      localStorage.removeItem('accessToken')
+>>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
     }
   }
 
   useEffect(() => {
     const checkAuthStatus = async () => {
       try {
-        // Check if user data exists in localStorage
         const savedUser = localStorage.getItem('user')
+        const savedToken = localStorage.getItem('accessToken')
 
+<<<<<<< HEAD
         if (savedUser) {
           setUser(JSON.parse(savedUser))
         }
@@ -122,20 +150,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       catch (error) {
+=======
+        if (savedUser && savedToken) {
+          // Restore user from cache immediately so the UI is not blank
+          setUser(JSON.parse(savedUser))
+          // Then silently validate the token is still good
+          await refreshUserData()
+        } else {
+          // No cached session — user needs to connect
+          setUser(null)
+        }
+      } catch (error) {
+>>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
         console.error('Auth check failed:', error)
-        // Clear invalid user data
         localStorage.removeItem('user')
         localStorage.removeItem('accessToken')
         setUser(null)
+<<<<<<< HEAD
         setNeedsReAuth(true)
       }
 
       finally {
+=======
+      } finally {
+>>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
         setIsLoading(false)
       }
     }
 
     checkAuthStatus()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const value: AuthContextType = {
