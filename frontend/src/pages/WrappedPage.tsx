@@ -38,15 +38,9 @@ const WrappedPage: React.FC = () => {
   const [copiedToClipboard, setCopiedToClipboard] = useState(false)
 
   useEffect(() => {
-    if (isAuthenticated) {
-      console.log('Fetching wrapped data...')
+    if (isAuthenticated)
       fetchWrappedData()
-    }
   }, [isAuthenticated, fetchWrappedData])
-
-  useEffect(() => {
-    console.log('Wrapped data updated:', wrappedData)
-  }, [wrappedData])
 
   // Define slides array - needs to be accessible for useEffect
   const slides = wrappedData ? [
@@ -733,8 +727,6 @@ const WrappedPage: React.FC = () => {
     if (shareUrl)
       window.open(shareUrl, '_blank', 'width=600,height=400')
   }
-
-  console.log('WrappedPage rendering, wrappedData:', wrappedData, 'isLoadingWrapped:', isLoadingWrapped, 'isAuthenticated:', isAuthenticated)
 
   return (
     <div className="py-8">

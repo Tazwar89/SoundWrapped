@@ -128,44 +128,9 @@ public class SoundWrappedController {
 	public Map<String, Object> getFeaturedArtist(@RequestParam(required = false) Boolean forceRefresh) {
 		try {
 			boolean shouldForceRefresh = forceRefresh != null && forceRefresh;
-<<<<<<< HEAD
-			Map<String, Object> result = soundWrappedService.getFeaturedArtist(shouldForceRefresh);
-			System.out.println("Controller: Service returned result with keys: " + result.keySet());
-			@SuppressWarnings("unchecked")
-			List<Map<String, Object>> tracks = (List<Map<String, Object>>) result.get("tracks");
-			System.out.println("Controller: Featured artist response - username: " + result.get("username") + ", tracks count: " + (tracks != null ? tracks.size() : 0));
-
-			if (tracks == null || tracks.isEmpty()) {
-				System.err.println("Controller: WARNING - Featured artist has no tracks! Result keys: " + result.keySet());
-				System.err.println("Controller: Attempting to manually fetch tracks...");
-				// Try to manually fetch tracks if they're missing
-				//String artistPermalink = (String) result.getOrDefault("permalink", result.get("username"));
-
-				/*if (artistPermalink != null && !artistPermalink.toString().isEmpty()) {
-					System.out.println("Controller: Manually fetching tracks for: " + artistPermalink);
-					// We can't call private methods from controller, so we'll just log
-					System.err.println("Controller: Cannot manually fetch - tracks should have been included by service");
-				}*/
-			}
-
-			else
-				System.out.println("Controller: SUCCESS - Featured artist has " + tracks.size() + " tracks");
-
-			System.out.println("Controller: Returning result with tracks: " + (tracks != null ? tracks.size() : 0));
-
-			return result;
-		}
-
-		catch (Exception e) {
-			System.err.println("Error fetching featured artist: " + e.getMessage());
-			e.printStackTrace();
-
-			return new HashMap<String, Object>();
-=======
 			return soundWrappedService.getFeaturedArtist(shouldForceRefresh);
 		} catch (Exception e) {
-			return new HashMap<>();
->>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
+			return new HashMap<String, Object>();
 		}
 	}
 
@@ -198,29 +163,6 @@ public class SoundWrappedController {
 			result.put("message", "Failed to clear cache: " + e.getMessage());
 			return result;
 		}
-	}
-
-	// =========================
-	// OAuth Helper
-	// =========================
-
-	/**
-	 * Returns the SoundCloud OAuth authorization URL so the frontend never
-	 * needs to know the client ID. The client ID is read from the
-	 * SOUNDCLOUD_CLIENT_ID environment variable on the backend.
-	 */
-	@GetMapping("/auth-url")
-	public Map<String, Object> getAuthUrl() {
-		Map<String, Object> result = new HashMap<>();
-		String clientId = System.getenv().getOrDefault("SOUNDCLOUD_CLIENT_ID", "");
-		String redirectUri = System.getenv().getOrDefault("REDIRECT_URI", "http://localhost:8080/callback");
-		String authUrl = String.format(
-			"https://api.soundcloud.com/connect?client_id=%s&redirect_uri=%s&response_type=code&scope=",
-			clientId,
-			java.net.URLEncoder.encode(redirectUri, java.nio.charset.StandardCharsets.UTF_8)
-		);
-		result.put("authUrl", authUrl);
-		return result;
 	}
 
 	// =========================
@@ -394,7 +336,6 @@ public class SoundWrappedController {
 		return ResponseEntity.ok("SoundWrapped API is running");
 	}
 
-<<<<<<< HEAD
 	// Debug endpoint to test SoundCloud API connection
 	@GetMapping("/debug/test-api")
 	public Map<String, Object> testSoundCloudAPI() {
@@ -470,8 +411,6 @@ public class SoundWrappedController {
 		return status;
 	}
 
-=======
->>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
 	/**
 	 * Proactively refresh the access token.
 	 */
@@ -497,7 +436,6 @@ public class SoundWrappedController {
 			return result;
 		}
 	}
-<<<<<<< HEAD
 
 	// Test OAuth URL generation
 	@GetMapping("/debug/oauth-url")
@@ -519,6 +457,11 @@ public class SoundWrappedController {
 		return result;
 	}
 
+	/**
+	 * Returns the SoundCloud OAuth authorization URL so the frontend never
+	 * needs to know the client ID. The client ID is read from the
+	 * SOUNDCLOUD_CLIENT_ID environment variable on the backend.
+	 */
 	@GetMapping("/auth-url")
 	public Map<String, Object> getAuthUrl() {
     	Map<String, Object> result = new HashMap<String, Object>();
@@ -537,6 +480,3 @@ public class SoundWrappedController {
     	return "true".equalsIgnoreCase(System.getenv("DEBUG_ENDPOINTS_ENABLED"));
 	}
 }
-=======
-}
->>>>>>> ab2fb53dddc7728701c4a7a99bb9a48b785935ab
