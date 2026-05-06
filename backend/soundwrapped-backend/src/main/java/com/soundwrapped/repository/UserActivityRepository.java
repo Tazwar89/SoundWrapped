@@ -11,7 +11,6 @@ import java.util.List;
 
 @Repository
 public interface UserActivityRepository extends JpaRepository<UserActivity, Long> {
-    
     /**
      * Find all activities for a user within a date range
      */
@@ -88,4 +87,19 @@ public interface UserActivityRepository extends JpaRepository<UserActivity, Long
         UserActivity.ActivityType activityType,
         LocalDateTime createdAt
     );
+
+    /**
+     * Get most played tracks — only returns rows matched to a real SoundCloud track ID.
+     * Excludes unmatched Last.fm scrobbles (stored as "artist|title" composite keys).
+    */
+    @Query("SELECT u.trackId, COUNT(u) as playCount " +
+           "FROM UserActivity u " +
+           "WHERE u.soundcloudUserId = :userId AND u.activityType = 'PLAY' " +
+           "AND u.matchedSoundCloudTrackId IS NOT NULL " +
+           "AND u.createdAt BETWEEN :startDate AND :endDate " +
+           "GROUP BY u.trackId " +
+           "ORDER BY COUNT(u) DESC")
+    List<Object[]> getMostPlayedMatchedTracks(@Param("userId") String userId,
+                                              @Param("startDate") LocalDateTime startDate,
+                                              @Param("endDate") LocalDateTime endDate);
 }

@@ -16,7 +16,7 @@ import { useFeaturedTrack, useFeaturedArtist, useFeaturedGenre, usePopularTracks
 import { api } from '../services/api'
 
 const HomePage: React.FC = () => {
-  const { isAuthenticated, login, refreshUserData } = useAuth()
+  const { isAuthenticated, login, refreshUserData, needsReAuth } = useAuth()
   const [searchParams] = useSearchParams()
   const [onlineUsers, setOnlineUsers] = useState<number>(0)
 
@@ -138,6 +138,12 @@ const HomePage: React.FC = () => {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="flex flex-col sm:flex-row gap-4 justify-center mb-12"
           >
+            {needsReAuth && !isAuthenticated && (
+              <p className="text-yellow-400 text-sm mb-2">
+                Your session has expired. Please reconnect your SoundCloud account.
+              </p>
+            )}
+
             {isAuthenticated ? (
               <Link
                 to="/dashboard"

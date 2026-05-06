@@ -9,7 +9,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.*;
+import org.springframework.javapoet.ClassName;
 import org.springframework.web.client.RestTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -33,6 +36,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class LastFmScrobblingService {
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
+
     private final LastFmService lastFmService;
     private final LastFmTokenRepository lastFmTokenRepository;
     private final UserActivityRepository userActivityRepository;
@@ -76,7 +81,7 @@ public class LastFmScrobblingService {
         if (!lastFmService.isConfigured()) return;
 
         List<LastFmToken> tokens = lastFmTokenRepository.findAll();
-        System.out.println("[LastFmScrobbling] Syncing scrobbles for " + tokens.size() + " user(s)");
+        log.info("[LastFmScrobbling] Syncing scrobbles for " + tokens.size() + " user(s)");
 
         for (LastFmToken token : tokens) {
             try {
@@ -86,8 +91,7 @@ public class LastFmScrobblingService {
                 Thread.currentThread().interrupt();
                 return;
             } catch (Exception e) {
-                System.err.println("[LastFmScrobbling] Error syncing user "
-                    + token.getSoundcloudUserId() + ": " + e.getMessage());
+                log.error("[LastFmScrobbling] Error syncing user " + token.getSoundcloudUserId() + ": " + e.getMessage(), e);
             }
         }
     }
@@ -106,11 +110,11 @@ public class LastFmScrobblingService {
             lastFmService.getRecentTracks(token.getLastFmUsername(), fromEpoch, 200);
 
         if (tracks.isEmpty()) {
-            System.out.println("[LastFmScrobbling] No new scrobbles for user " + token.getSoundcloudUserId());
+            log.info("[LastFmScrobbling] No new scrobbles for user " + token.getSoundcloudUserId());
             return;
         }
 
-        System.out.println("[LastFmScrobbling] Found " + tracks.size()
+        log.info("[LastFmScrobbling] Found " + tracks.size()
             + " scrobble(s) for user " + token.getSoundcloudUserId());
 
         int synced = 0;
@@ -156,14 +160,14 @@ public class LastFmScrobblingService {
                 userActivityRepository.save(activity);
                 synced++;
             } catch (Exception e) {
-                System.err.println("[LastFmScrobbling] Error processing track: " + e.getMessage());
+                log.error("[LastFmScrobbling] Error processing track: " + e.getMessage(), e);
             }
         }
 
         token.setLastSyncAt(LocalDateTime.now());
         lastFmTokenRepository.save(token);
 
-        System.out.println("[LastFmScrobbling] ✅ Synced " + synced
+        log.info("[LastFmScrobbling] ✅ Synced " + synced
             + " new track(s) for user " + token.getSoundcloudUserId());
     }
 

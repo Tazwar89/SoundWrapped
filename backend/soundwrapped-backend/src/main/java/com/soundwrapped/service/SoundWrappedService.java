@@ -1,6 +1,7 @@
 package com.soundwrapped.service;
 
 import com.soundwrapped.exception.*;
+import com.soundwrapped.controller.SoundWrappedController;
 import com.soundwrapped.entity.Token;
 import com.soundwrapped.repository.UserActivityRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,8 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Service for interacting with the SoundCloud API.
@@ -30,6 +33,7 @@ import jakarta.annotation.PostConstruct;
  */
 @Service
 public class SoundWrappedService {
+	private static final Logger log = LoggerFactory.getLogger(SoundWrappedController.class);
 	private static final String TOKEN_URL = "https://api.soundcloud.com/oauth2/token";
 
 	@Value("${soundcloud.api.base-url:https://api.soundcloud.com}")
@@ -108,7 +112,7 @@ public class SoundWrappedService {
 	 */
 	@PostConstruct
 	public void clearCachesOnStartup() {
-		System.out.println("Clearing daily caches on startup to ensure fresh data...");
+		log.info("Clearing daily caches on startup to ensure fresh data...");
 		cachedGenreOfTheDay = null;
 		cachedGenreDate = null;
 		cachedSongOfTheDay = null;
@@ -124,9 +128,7 @@ public class SoundWrappedService {
 	 * This can be called via API endpoint to force regeneration of descriptions.
 	 */
 	public void clearFeaturedCache() {
-		System.out.println("========================================");
-		System.out.println("Manually clearing featured content cache...");
-		System.out.println("========================================");
+		log.info("Manually clearing featured content cache...");
 		cachedGenreOfTheDay = null;
 		cachedGenreDate = null;
 		cachedSongOfTheDay = null;
@@ -135,7 +137,7 @@ public class SoundWrappedService {
 		cachedArtistDate = null;
 		cachedBuzzingTrack = null;
 		cachedBuzzingDate = null;
-		System.out.println("✓ Featured content cache cleared. Next requests will generate fresh descriptions with SerpAPI integration.");
+		log.info("✓ Featured content cache cleared. Next requests will generate fresh descriptions with SerpAPI integration.");
 	}
 
 	public TokenStore getTokenStore() {
@@ -174,7 +176,7 @@ public class SoundWrappedService {
 		return responseBody != null ? responseBody : Map.of();
 		} catch (org.springframework.web.client.ResourceAccessException e) {
 			// Handle timeout or connection issues
-			System.out.println("Request timeout or connection error for URL: " + url + " - " + e.getMessage());
+			log.info("Request timeout or connection error for URL: " + url + " - " + e.getMessage());
 			throw new ApiRequestException("Request to SoundCloud API timed out or failed to connect: " + e.getMessage(), e);
 		} catch (Exception e) {
 			// If the response is not a Map (e.g., it's a List), handle it differently
@@ -189,10 +191,10 @@ public class SoundWrappedService {
 					return result;
 				}
 			} catch (org.springframework.web.client.ResourceAccessException listException) {
-				System.out.println("Request timeout or connection error (List) for URL: " + url + " - " + listException.getMessage());
+				log.info("Request timeout or connection error (List) for URL: " + url + " - " + listException.getMessage());
 				throw new ApiRequestException("Request to SoundCloud API timed out or failed to connect: " + listException.getMessage(), listException);
 			} catch (Exception listException) {
-				System.out.println("Failed to parse response as Map or List: " + e.getMessage());
+				log.info("Failed to parse response as Map or List: " + e.getMessage());
 			}
 			
 			throw e;
@@ -277,7 +279,7 @@ public class SoundWrappedService {
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-		headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
+		headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/Tazwar89/SoundWrapped)");
 
 		MultiValueMap<String, String> body = new LinkedMultiValueMap<String, String>();
 		body.add("grant_type", "refresh_token");
@@ -325,7 +327,7 @@ public class SoundWrappedService {
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-		headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
+		headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/Tazwar89/SoundWrapped)");
 
 		MultiValueMap<String, String> body = new LinkedMultiValueMap<String, String>();
 		body.add("client_id", clientId);
@@ -419,7 +421,7 @@ public class SoundWrappedService {
 				pageCount++;
 			} catch (Exception e) {
 				// If pagination fails, return what we have so far
-				System.out.println("Error fetching paginated results at page " + pageCount + ": " + e.getMessage());
+				log.info("Error fetching paginated results at page " + pageCount + ": " + e.getMessage());
 				break;
 			}
 		}
@@ -443,7 +445,7 @@ public class SoundWrappedService {
 		}
 
 		catch (ParseException pe) {
-			System.out.println("Invalid date!");
+			log.info("Invalid date!");
 		}
 
 		String formattedDate = formatted.format(parsedDate);
@@ -477,9 +479,8 @@ public class SoundWrappedService {
 			if (userObj != null && userObj instanceof Map<?, ?> rawUser) {
 				Object usernameObj = rawUser.get("username");
 
-				if (usernameObj != null && usernameObj instanceof String artist) {
+				if (usernameObj != null && usernameObj instanceof String artist)
 					artistCounts.put(artist, artistCounts.getOrDefault(artist, 0) + 1);
-				}
 			}
 		}
 
@@ -533,9 +534,8 @@ public class SoundWrappedService {
 	private Map<String, Double> convertMsToHours(Map<String, Long> artistListeningMs) {
 		Map<String, Double> hoursMap = new HashMap<String, Double>();
 
-		for (Map.Entry<String, Long> entry : artistListeningMs.entrySet()) {
+		for (Map.Entry<String, Long> entry : artistListeningMs.entrySet())
 			hoursMap.put(entry.getKey(), entry.getValue() / 1000.0 / 60.0 / 60.0);
-		}
 
 		return hoursMap;
 	}
@@ -561,13 +561,18 @@ public class SoundWrappedService {
      */
 	public Map<String, Object> getUserProfile() {
 		try {
-		String url = soundCloudApiBaseUrl + "/me";
-		return makeGetRequestWithRefresh(url);
-		} catch (ApiRequestException e) {
+			String url = soundCloudApiBaseUrl + "/me";
+
+			return makeGetRequestWithRefresh(url);
+		}
+
+		catch (ApiRequestException e) {
 			// Re-throw ApiRequestException as-is (expected by tests and callers)
 			throw e;
-		} catch (Exception e) {
-			System.out.println("Error fetching user profile: " + e.getMessage());
+		}
+
+		catch (Exception e) {
+			log.info("Error fetching user profile: " + e.getMessage());
 			// Return empty profile on unexpected errors only
 			Map<String, Object> errorProfile = new HashMap<String, Object>();
 			errorProfile.put("error", "Unable to fetch profile data");
@@ -586,10 +591,13 @@ public class SoundWrappedService {
      */
 	public List<Map<String, Object>> getUserLikes() {
 		try {
-		String url = soundCloudApiBaseUrl + "/me/favorites";
-		return fetchPaginatedResultsWithRefresh(url);
-		} catch (Exception e) {
-			System.out.println("Error fetching likes: " + e.getMessage());
+			String url = soundCloudApiBaseUrl + "/me/favorites";
+
+			return fetchPaginatedResultsWithRefresh(url);
+		}
+		catch (Exception e) {
+			log.info("Error fetching likes: " + e.getMessage());
+
 			return new ArrayList<Map<String, Object>>();
 		}
     }
@@ -601,10 +609,13 @@ public class SoundWrappedService {
      */
 	public List<Map<String, Object>> getUserPlaylists() {
 		try {
-		String url = soundCloudApiBaseUrl + urlExtension("/me/playlists", 50);
-		return fetchPaginatedResultsWithRefresh(url);
-		} catch (Exception e) {
-			System.out.println("Error fetching playlists: " + e.getMessage());
+			String url = soundCloudApiBaseUrl + urlExtension("/me/playlists", 50);
+
+			return fetchPaginatedResultsWithRefresh(url);
+		}
+		catch (Exception e) {
+			log.info("Error fetching playlists: " + e.getMessage());
+
 			return new ArrayList<Map<String, Object>>();
 		}
     }
@@ -619,7 +630,7 @@ public class SoundWrappedService {
 		String url = soundCloudApiBaseUrl + urlExtension("/me/followers", 50);
 			return fetchPaginatedResultsWithRefresh(url);
 		} catch (Exception e) {
-			System.out.println("Error fetching followers: " + e.getMessage());
+			log.info("Error fetching followers: " + e.getMessage());
 			return new ArrayList<Map<String, Object>>();
 		}
     }
@@ -634,7 +645,7 @@ public class SoundWrappedService {
 			String url = soundCloudApiBaseUrl + urlExtension("/me/followings", 50);
 		return fetchPaginatedResultsWithRefresh(url);
 		} catch (Exception e) {
-			System.out.println("Error fetching followings: " + e.getMessage());
+			log.info("Error fetching followings: " + e.getMessage());
 			return new ArrayList<Map<String, Object>>();
 		}
     }
@@ -656,7 +667,7 @@ public class SoundWrappedService {
 			Map<String, Object> profile = getUserProfile();
 			userId = String.valueOf(profile.getOrDefault("id", ""));
 		} catch (Exception e) {
-			System.err.println("Error getting user profile for recent activity: " + e.getMessage());
+			log.error("Error getting user profile for recent activity: " + e.getMessage());
 		}
 		
 		// Build a map of trackId -> most recent LIKE activity timestamp from database
@@ -680,7 +691,7 @@ public class SoundWrappedService {
 					}
 				}
 			} catch (Exception e) {
-				System.err.println("Error fetching tracked like activities: " + e.getMessage());
+				log.error("Error fetching tracked like activities: " + e.getMessage());
 			}
 		}
 		
@@ -705,7 +716,7 @@ public class SoundWrappedService {
 					}
 				}
 			} catch (Exception e) {
-				System.err.println("Error fetching tracked repost activities: " + e.getMessage());
+				log.error("Error fetching tracked repost activities: " + e.getMessage());
 			}
 		}
 		
@@ -737,14 +748,14 @@ public class SoundWrappedService {
 							
 							activities.add(activity);
 						} catch (Exception e) {
-							System.out.println("Error processing favorite: " + e.getMessage());
+							log.info("Error processing favorite: " + e.getMessage());
 							// Continue with next favorite
 						}
 					}
 				}
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching favorites for recent activity: " + e.getMessage());
+			log.error("Error fetching favorites for recent activity: " + e.getMessage());
 			e.printStackTrace();
 		}
 		
@@ -763,14 +774,14 @@ public class SoundWrappedService {
 							activity.put("timestamp", createdAt != null ? createdAt.toString() : "");
 							activities.add(activity);
 						} catch (Exception e) {
-							System.out.println("Error processing upload: " + e.getMessage());
+							log.info("Error processing upload: " + e.getMessage());
 							// Continue with next upload
 						}
 					}
 				}
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching uploads for recent activity: " + e.getMessage());
+			log.error("Error fetching uploads for recent activity: " + e.getMessage());
 			e.printStackTrace();
 		}
 		
@@ -788,14 +799,14 @@ public class SoundWrappedService {
 							activity.put("timestamp", createdAt != null ? createdAt.toString() : "");
 							activities.add(activity);
 						} catch (Exception e) {
-							System.out.println("Error processing following: " + e.getMessage());
+							log.info("Error processing following: " + e.getMessage());
 							// Continue with next following
 						}
 					}
 				}
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching followings for recent activity: " + e.getMessage());
+			log.error("Error fetching followings for recent activity: " + e.getMessage());
 			e.printStackTrace();
 		}
 		
@@ -825,12 +836,12 @@ public class SoundWrappedService {
 					// Compare timestamps (ISO 8601 format) - most recent first
 					return timestampB.compareTo(timestampA);
 				} catch (Exception e) {
-					System.err.println("Error comparing timestamps: " + e.getMessage());
+					log.error("Error comparing timestamps: " + e.getMessage());
 					return 0; // Maintain order on error
 				}
 			});
 		} catch (Exception e) {
-			System.err.println("Error sorting activities: " + e.getMessage());
+			log.error("Error sorting activities: " + e.getMessage());
 			e.printStackTrace();
 			// Continue without sorting
 		}
@@ -839,7 +850,7 @@ public class SoundWrappedService {
 		try {
 			return activities.stream().limit(limit).collect(Collectors.toList());
 		} catch (Exception e) {
-			System.err.println("Error limiting activities: " + e.getMessage());
+			log.error("Error limiting activities: " + e.getMessage());
 			e.printStackTrace();
 			// Return all activities if limit fails
 			return activities.size() > limit ? activities.subList(0, limit) : activities;
@@ -863,7 +874,7 @@ public class SoundWrappedService {
 			}
 		} catch (Exception e) {
 			// If uploaded tracks fail (user has no uploads), fall back to liked tracks
-			System.out.println("No uploaded tracks found, falling back to liked tracks: " + e.getMessage());
+			log.info("No uploaded tracks found, falling back to liked tracks: " + e.getMessage());
 		}
 		
 		// Fall back to liked tracks if no uploaded tracks
@@ -871,7 +882,7 @@ public class SoundWrappedService {
 			String url = soundCloudApiBaseUrl + urlExtension("/me/favorites", 50);
 		return fetchPaginatedResultsWithRefresh(url);
 		} catch (Exception e) {
-			System.out.println("Failed to fetch liked tracks: " + e.getMessage());
+			log.info("Failed to fetch liked tracks: " + e.getMessage());
 			return new ArrayList<Map<String, Object>>();
 		}
 	}
@@ -890,10 +901,10 @@ public class SoundWrappedService {
 			// Get date range (all time for now)
 			java.time.LocalDateTime startDate = java.time.LocalDateTime.of(2000, 1, 1, 0, 0);
 			java.time.LocalDateTime endDate = java.time.LocalDateTime.now();
-			
+
 			// Get most played tracks from database
-			List<Object[]> mostPlayed = userActivityRepository.getMostPlayedTracks(userId, startDate, endDate);
-			
+			List<Object[]> mostPlayed = userActivityRepository.getMostPlayedMatchedTracks(userId, startDate, endDate);
+
 			if (mostPlayed.isEmpty()) {
 				// If no tracked plays, fall back to regular getUserTracks sorted by global playback_count
 				List<Map<String, Object>> allTracks = getUserTracks();
@@ -904,7 +915,7 @@ public class SoundWrappedService {
 					.limit(limit)
 					.collect(java.util.stream.Collectors.toList());
 			}
-			
+
 			// Create a map of trackId -> userPlayCount
 			Map<String, Long> trackPlayCounts = new HashMap<String, Long>();
 			for (Object[] result : mostPlayed) {
@@ -912,23 +923,25 @@ public class SoundWrappedService {
 				Long playCount = ((Number) result[1]).longValue();
 				trackPlayCounts.put(trackId, playCount);
 			}
-			
+
 			// Fetch track details from SoundCloud API for each tracked track
 			List<Map<String, Object>> topTracks = new ArrayList<Map<String, Object>>();
 			for (String trackId : trackPlayCounts.keySet()) {
 				try {
 					String url = soundCloudApiBaseUrl + "/tracks/" + trackId;
 					Map<String, Object> track = makeGetRequestWithRefresh(url);
-					
+
 					// Add user's play count to track data
 					track.put("user_play_count", trackPlayCounts.get(trackId));
 					topTracks.add(track);
-				} catch (Exception e) {
+				}
+
+				catch (Exception e) {
 					// Skip tracks that can't be fetched (may have been deleted)
-					System.out.println("Could not fetch track " + trackId + ": " + e.getMessage());
+					log.info("Could not fetch track " + trackId + ": " + e.getMessage());
 				}
 			}
-			
+
 			// Sort by user's play count (descending) and limit
 			return topTracks.stream()
 				.sorted((a, b) -> Long.compare(
@@ -937,8 +950,10 @@ public class SoundWrappedService {
 				.limit(limit)
 				.collect(java.util.stream.Collectors.toList());
 				
-		} catch (Exception e) {
-			System.out.println("Error fetching user top tracks by plays: " + e.getMessage());
+		}
+
+		catch (Exception e) {
+			log.info("Error fetching user top tracks by plays: " + e.getMessage());
 			// Fall back to regular getUserTracks
 			return getUserTracks().stream()
 				.sorted((a, b) -> Long.compare(
@@ -978,21 +993,21 @@ public class SoundWrappedService {
 				try {
 					String refreshToken = token.getRefreshToken();
 					if (refreshToken != null && !refreshToken.isBlank()) {
-						System.out.println("Token expired, attempting to refresh...");
+						log.info("Token expired, attempting to refresh...");
 						String newAccessToken = refreshAccessToken(refreshToken);
 						if (newAccessToken != null) {
 							return newAccessToken;
 						}
 					}
 				} catch (Exception e) {
-					System.err.println("Failed to refresh user token: " + e.getMessage());
+					log.info("Failed to refresh user token: " + e.getMessage());
 					// Fall through to client credentials
 				}
 			}
 		}
 		
 		// If user token not available or refresh failed, use client credentials token
-		System.out.println("Using client credentials token for public endpoints");
+		log.info("Using client credentials token for public endpoints");
 		return getClientCredentialsToken();
 	}
 
@@ -1004,7 +1019,7 @@ public class SoundWrappedService {
 	 */
 	private String getClientCredentialsToken() {
 		try {
-			System.out.println("Attempting to get client credentials token...");
+			log.info("Attempting to get client credentials token...");
 			HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 			headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
@@ -1020,21 +1035,21 @@ public class SoundWrappedService {
 
 			Map<String, Object> responseBody = response.getBody();
 			if (responseBody == null || !responseBody.containsKey("access_token")) {
-				System.err.println("Failed to get client credentials token. Response: " + responseBody);
-				System.err.println("Note: SoundCloud may not support client_credentials grant type. Falling back to null.");
+				log.error("Failed to get client credentials token. Response: " + responseBody);
+				log.error("Note: SoundCloud may not support client_credentials grant type. Falling back to null.");
 				return null;
 			}
 
 			String accessToken = (String) responseBody.get("access_token");
-			System.out.println("Successfully obtained client credentials token (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
+			log.info("Successfully obtained client credentials token (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
 			return accessToken;
 		} catch (org.springframework.web.client.HttpClientErrorException e) {
-			System.err.println("HTTP error getting client credentials token: " + e.getStatusCode() + " - " + e.getMessage());
-			System.err.println("Response body: " + e.getResponseBodyAsString());
-			System.err.println("Note: SoundCloud may not support client_credentials grant type.");
+			log.error("HTTP error getting client credentials token: " + e.getStatusCode() + " - " + e.getMessage());
+			log.error("Response body: " + e.getResponseBodyAsString());
+			log.error("Note: SoundCloud may not support client_credentials grant type.");
 			return null;
 		} catch (Exception e) {
-			System.err.println("Error getting client credentials token: " + e.getMessage());
+			log.error("Error getting client credentials token: " + e.getMessage());
 			e.printStackTrace();
 			return null;
 		}
@@ -1051,104 +1066,118 @@ public class SoundWrappedService {
 	private List<Map<String, Object>> getTracksFromPlaylist(String playlistUrl) {
 		try {
 			String accessToken = getAccessTokenForRequest();
+
 			if (accessToken == null) {
-				System.err.println("No access token available for playlist request. User may need to authenticate.");
+				log.error("No access token available for playlist request. User may need to authenticate.");
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
+
 			// Try alternative approach: extract username and set name from URL
 			// URL format: https://soundcloud.com/{username}/sets/{set-name}
 			// For example: https://soundcloud.com/music-charts-us/sets/all-music-genres
 			String username = null;
 			String setName = null;
+
 			try {
 				java.net.URI uri = java.net.URI.create(playlistUrl);
 				String path = uri.getPath();
 				// Remove leading slash and split
 				String[] parts = path.startsWith("/") ? path.substring(1).split("/") : path.split("/");
+
 				if (parts.length >= 3 && parts[1].equals("sets")) {
 					username = parts[0];
 					setName = parts[2];
-					System.out.println("Extracted username: " + username + ", set name: " + setName);
+					log.info("Extracted username: " + username + ", set name: " + setName);
 				}
-			} catch (Exception e) {
-				System.err.println("Error parsing playlist URL: " + e.getMessage());
 			}
-			
+
+			catch (Exception e) {
+				log.error("Error parsing playlist URL: " + e.getMessage());
+			}
+
 			// First, try to get user's playlists to find the set
 			if (username != null && setName != null) {
 				try {
 					String userPlaylistsUrl = soundCloudApiBaseUrl + "/users/" + username + "/playlists?limit=200&linked_partitioning=true";
-					System.out.println("Attempting to fetch playlists from user: " + userPlaylistsUrl);
-					
+					log.info("Attempting to fetch playlists from user: " + userPlaylistsUrl);
+
 					HttpHeaders headers = new HttpHeaders();
 					headers.setBearerAuth(accessToken);
 					headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
 					headers.set("Accept", "application/json");
 					HttpEntity<String> request = new HttpEntity<String>(headers);
-					
+
 					ResponseEntity<Map<String, Object>> playlistsResponse = restTemplate.exchange(
 						userPlaylistsUrl,
 						HttpMethod.GET,
 						request,
 						new ParameterizedTypeReference<Map<String, Object>>(){}
 					);
-					
+
 					if (playlistsResponse.getStatusCode().is2xxSuccessful() && playlistsResponse.getBody() != null) {
 						Map<String, Object> playlistsBody = playlistsResponse.getBody();
+
 						if (playlistsBody == null) {
-							System.err.println("Playlists response body is null");
+							log.error("Playlists response body is null");
+
 							return new ArrayList<Map<String, Object>>();
 						}
+
 						@SuppressWarnings("unchecked")
 						List<Map<String, Object>> playlists = (List<Map<String, Object>>) playlistsBody.get("collection");
-						
+
 						if (playlists == null && playlistsBody instanceof List) {
 							@SuppressWarnings("unchecked")
 							List<Map<String, Object>> directPlaylists = (List<Map<String, Object>>) playlistsBody;
 							playlists = directPlaylists;
 						}
-						
+
 						if (playlists != null) {
 							// Find the playlist with matching permalink or title
 							for (Map<String, Object> playlist : playlists) {
 								String playlistPermalink = (String) playlist.getOrDefault("permalink", "");
 								String playlistTitle = (String) playlist.getOrDefault("title", "");
-								
+
 								if (playlistPermalink.equals(setName) || playlistTitle.toLowerCase().contains(setName.toLowerCase())) {
-									System.out.println("Found matching playlist: " + playlistTitle + " (ID: " + playlist.get("id") + ")");
-									
+									log.info("Found matching playlist: " + playlistTitle + " (ID: " + playlist.get("id") + ")");
+
 									// Get tracks from this playlist
 									Object playlistIdObj = playlist.get("id");
+
 									if (playlistIdObj != null) {
 										String playlistId = String.valueOf(playlistIdObj);
+
 										return getTracksFromPlaylistById(playlistId, accessToken);
 									}
 								}
 							}
-							System.err.println("Playlist '" + setName + "' not found in user '" + username + "' playlists");
+
+							log.error("Playlist '" + setName + "' not found in user '" + username + "' playlists");
 						}
 					}
-				} catch (Exception e) {
-					System.err.println("Error fetching user playlists: " + e.getMessage());
+				}
+
+				catch (Exception e) {
+					log.error("Error fetching user playlists: " + e.getMessage());
 					e.printStackTrace();
 				}
 			}
-			
+
 			// Fallback: Use /resolve endpoint to get playlist info
 			String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(playlistUrl, "UTF-8");
-			
+
 			HttpHeaders headers = new HttpHeaders();
 			headers.setBearerAuth(accessToken);
 			headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
 			headers.set("Accept", "application/json");
 			HttpEntity<String> request = new HttpEntity<String>(headers);
-			
+
 			// Resolve playlist
-			System.out.println("Attempting to resolve playlist: " + playlistUrl);
-			System.out.println("Resolve URL: " + resolveUrl);
-			System.out.println("Using access token (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
-			
+			log.info("Attempting to resolve playlist: " + playlistUrl);
+			log.info("Resolve URL: " + resolveUrl);
+			log.info("Using access token (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
+
 			ResponseEntity<Map<String, Object>> resolveResponse;
 			try {
 				resolveResponse = restTemplate.exchange(
@@ -1157,61 +1186,78 @@ public class SoundWrappedService {
 					request,
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
-			} catch (org.springframework.web.client.HttpClientErrorException e) {
-				System.err.println("HTTP error resolving playlist " + playlistUrl + ": " + e.getStatusCode() + " - " + e.getMessage());
-				System.err.println("Response body: " + e.getResponseBodyAsString());
+			}
+
+			catch (org.springframework.web.client.HttpClientErrorException e) {
+				log.error("HTTP error resolving playlist " + playlistUrl + ": " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("Response body: " + e.getResponseBodyAsString());
+
 				return new ArrayList<Map<String, Object>>();
-			} catch (Exception e) {
-				System.err.println("Exception resolving playlist " + playlistUrl + ": " + e.getClass().getSimpleName() + " - " + e.getMessage());
+			}
+
+			catch (Exception e) {
+				log.error("Exception resolving playlist " + playlistUrl + ": " + e.getClass().getSimpleName() + " - " + e.getMessage());
 				e.printStackTrace();
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
-			System.out.println("Resolve response status: " + resolveResponse.getStatusCode());
+
+			log.info("Resolve response status: " + resolveResponse.getStatusCode());
 			Map<String, Object> playlist = resolveResponse.getBody();
+
 			if (playlist == null) {
-				System.err.println("Playlist resolve returned null for: " + playlistUrl);
-				System.err.println("Response status: " + resolveResponse.getStatusCode());
+				log.error("Playlist resolve returned null for: " + playlistUrl);
+				log.error("Response status: " + resolveResponse.getStatusCode());
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
-			System.out.println("Resolved playlist, keys: " + playlist.keySet());
-			System.out.println("Resolved playlist kind: " + playlist.get("kind"));
-			
+
+			log.info("Resolved playlist, keys: " + playlist.keySet());
+			log.info("Resolved playlist kind: " + playlist.get("kind"));
+
 			// Check if it's a playlist or a different type (chart playlists might be "playlist" type)
 			String kind = (String) playlist.get("kind");
+
 			if (kind == null || (!kind.equals("playlist") && !kind.equals("set"))) {
-				System.err.println("Resolved object is not a playlist. Kind: " + kind + " for URL: " + playlistUrl);
+				log.error("Resolved object is not a playlist. Kind: " + kind + " for URL: " + playlistUrl);
 				// Try to get tracks directly if it's a different structure
 				Object tracksObj = playlist.get("tracks");
+
 				if (tracksObj instanceof List) {
 					@SuppressWarnings("unchecked")
 					List<Map<String, Object>> directTracks = (List<Map<String, Object>>) tracksObj;
-					System.out.println("Found " + directTracks.size() + " tracks directly in resolved object");
+					log.info("Found " + directTracks.size() + " tracks directly in resolved object");
+
 					return directTracks;
 				}
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
+
 			// Get playlist ID
 			Object playlistIdObj = playlist.get("id");
+
 			if (playlistIdObj == null) {
-				System.err.println("Playlist ID not found in response for: " + playlistUrl);
-				System.err.println("Playlist response keys: " + playlist.keySet());
+				log.error("Playlist ID not found in response for: " + playlistUrl);
+				log.error("Playlist response keys: " + playlist.keySet());
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
+
 			String playlistId = String.valueOf(playlistIdObj);
-			System.out.println("Resolved playlist ID: " + playlistId);
-			
+			log.info("Resolved playlist ID: " + playlistId);
+
 			return getTracksFromPlaylistById(playlistId, accessToken);
-		} catch (Exception e) {
-			System.err.println("Error fetching tracks from playlist " + playlistUrl + ": " + e.getMessage());
+		}
+
+		catch (Exception e) {
+			log.error("Error fetching tracks from playlist " + playlistUrl + ": " + e.getMessage());
 			e.printStackTrace();
+
 			return new ArrayList<Map<String, Object>>();
 		}
 	}
-	
+
 	/**
 	 * Helper method to fetch tracks from a playlist by ID.
 	 * @param playlistId The playlist ID
@@ -1223,7 +1269,7 @@ public class SoundWrappedService {
 			List<Map<String, Object>> allTracks = new ArrayList<Map<String, Object>>();
 			String nextUrl = soundCloudApiBaseUrl + "/playlists/" + playlistId + "/tracks?limit=50&linked_partitioning=true";
 			
-			System.out.println("Fetching tracks from playlist ID: " + playlistId);
+			log.info("Fetching tracks from playlist ID: " + playlistId);
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setBearerAuth(accessToken);
@@ -1236,7 +1282,7 @@ public class SoundWrappedService {
 			int pageCount = 0;
 			
 			while (nextUrl != null && pageCount < maxPages) {
-				System.out.println("Fetching page " + (pageCount + 1) + " from: " + nextUrl);
+				log.info("Fetching page " + (pageCount + 1) + " from: " + nextUrl);
 				
 				ResponseEntity<Map<String, Object>> tracksResponse = restTemplate.exchange(
 					nextUrl,
@@ -1245,15 +1291,15 @@ public class SoundWrappedService {
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
 				
-				System.out.println("Tracks API response status: " + tracksResponse.getStatusCode());
+				log.info("Tracks API response status: " + tracksResponse.getStatusCode());
 				
 				if (tracksResponse.getStatusCode().is2xxSuccessful() && tracksResponse.getBody() != null) {
 					Map<String, Object> responseBody = tracksResponse.getBody();
 					if (responseBody == null) {
-						System.err.println("Tracks response body is null for playlist " + playlistId);
+						log.error("Tracks response body is null for playlist " + playlistId);
 						break;
 					}
-					System.out.println("Tracks response body keys: " + responseBody.keySet());
+					log.info("Tracks response body keys: " + responseBody.keySet());
 					
 					// Check if tracks are in a "collection" field (paginated response)
 					@SuppressWarnings("unchecked")
@@ -1270,7 +1316,7 @@ public class SoundWrappedService {
 					
 					if (tracks != null && !tracks.isEmpty()) {
 						allTracks.addAll(tracks);
-						System.out.println("Fetched " + tracks.size() + " tracks from page " + (pageCount + 1) + ". Total so far: " + allTracks.size());
+						log.info("Fetched " + tracks.size() + " tracks from page " + (pageCount + 1) + ". Total so far: " + allTracks.size());
 						
 						// Check for next page URL
 						Object nextHref = responseBody.get("next_href");
@@ -1280,12 +1326,12 @@ public class SoundWrappedService {
 							nextUrl = null;
 						}
 					} else {
-						System.err.println("No tracks found in response for playlist " + playlistId + " on page " + (pageCount + 1));
+						log.error("No tracks found in response for playlist " + playlistId + " on page " + (pageCount + 1));
 						break;
 					}
 				} else {
-					System.err.println("Failed to fetch tracks from playlist " + playlistId);
-					System.err.println("Response status: " + tracksResponse.getStatusCode());
+					log.error("Failed to fetch tracks from playlist " + playlistId);
+					log.error("Response status: " + tracksResponse.getStatusCode());
 					break;
 				}
 				
@@ -1293,16 +1339,16 @@ public class SoundWrappedService {
 			}
 			
 			if (!allTracks.isEmpty()) {
-				System.out.println("Successfully fetched " + allTracks.size() + " total tracks from playlist ID: " + playlistId);
+				log.info("Successfully fetched " + allTracks.size() + " total tracks from playlist ID: " + playlistId);
 				// Return tracks in the order they were received (playlist order)
 				return allTracks;
 			} else {
-				System.err.println("No tracks found in response for playlist " + playlistId);
+				log.error("No tracks found in response for playlist " + playlistId);
 			}
 			
 			return new ArrayList<Map<String, Object>>();
 		} catch (Exception e) {
-			System.err.println("Error fetching tracks from playlist ID " + playlistId + ": " + e.getMessage());
+			log.error("Error fetching tracks from playlist ID " + playlistId + ": " + e.getMessage());
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
 		}
@@ -1325,24 +1371,24 @@ public class SoundWrappedService {
 			// Extract the playlist ID from the URN (the number after the last colon)
 			String playlistId = playlistUrn.substring(playlistUrn.lastIndexOf(':') + 1);
 			
-			System.out.println("Fetching popular tracks from US chart playlist");
-			System.out.println("Playlist URN: " + playlistUrn);
-			System.out.println("Extracted playlist ID: " + playlistId);
+			log.info("Fetching popular tracks from US chart playlist");
+			log.info("Playlist URN: " + playlistUrn);
+			log.info("Extracted playlist ID: " + playlistId);
 			
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for popular tracks. User may need to authenticate.");
+				log.error("No access token available for popular tracks. User may need to authenticate.");
 				return getPopularTracksFallback(limit);
 			}
 			
 			try {
 				// Try using the playlist ID directly first (simpler approach)
-				System.out.println("Attempting to fetch tracks directly using playlist ID: " + playlistId);
+				log.info("Attempting to fetch tracks directly using playlist ID: " + playlistId);
 				List<Map<String, Object>> playlistTracks = getTracksFromPlaylistById(playlistId, accessToken);
 				
 				if (playlistTracks != null && !playlistTracks.isEmpty()) {
 					// Log the first few tracks to debug
-					System.out.println("First " + Math.min(10, playlistTracks.size()) + " tracks from playlist (before limiting):");
+					log.info("First " + Math.min(10, playlistTracks.size()) + " tracks from playlist (before limiting):");
 					for (int i = 0; i < Math.min(10, playlistTracks.size()); i++) {
 						Map<String, Object> track = playlistTracks.get(i);
 						Object userObj = track.get("user");
@@ -1352,7 +1398,7 @@ public class SoundWrappedService {
 							Map<String, Object> user = (Map<String, Object>) userObj;
 							artistName = (String) user.getOrDefault("username", "Unknown");
 						}
-						System.out.println("  Track " + (i + 1) + ": " + track.get("title") + " by " + artistName);
+						log.info("  Track " + (i + 1) + ": " + track.get("title") + " by " + artistName);
 					}
 					
 					// Return the first 'limit' tracks in their original order (first tracks of the playlist)
@@ -1361,19 +1407,19 @@ public class SoundWrappedService {
 						.limit(limit)
 						.collect(java.util.stream.Collectors.toList());
 					
-					System.out.println("Fetched " + topTracks.size() + " first tracks from US chart playlist using ID (in original order)");
+					log.info("Fetched " + topTracks.size() + " first tracks from US chart playlist using ID (in original order)");
 					return topTracks;
 				}
 				
 				// If direct ID approach fails, try using the URN
-				System.out.println("Direct ID approach returned no tracks, trying URN approach...");
+				log.info("Direct ID approach returned no tracks, trying URN approach...");
 				// URL-encode the URN for the API call (colon becomes %3A)
 				// Use proper URL encoding for path segments (not form encoding)
 				String encodedUrn = playlistUrn.replace(":", "%3A");
 				String playlistUrl = soundCloudApiBaseUrl + "/playlists/" + encodedUrn;
-				System.out.println("Fetching playlist from: " + playlistUrl);
-				System.out.println("Original URN: " + playlistUrn);
-				System.out.println("Encoded URN: " + encodedUrn);
+				log.info("Fetching playlist from: " + playlistUrl);
+				log.info("Original URN: " + playlistUrn);
+				log.info("Encoded URN: " + encodedUrn);
 				
 				HttpHeaders headers = new HttpHeaders();
 				headers.setBearerAuth(accessToken);
@@ -1391,18 +1437,18 @@ public class SoundWrappedService {
 						new ParameterizedTypeReference<Map<String, Object>>(){}
 					);
 				} catch (org.springframework.web.client.HttpClientErrorException e) {
-					System.err.println("HTTP error fetching playlist: " + e.getStatusCode() + " - " + e.getMessage());
-					System.err.println("Response body: " + e.getResponseBodyAsString());
+					log.error("HTTP error fetching playlist: " + e.getStatusCode() + " - " + e.getMessage());
+					log.error("Response body: " + e.getResponseBodyAsString());
 					throw e;
 				}
 				
 				if (playlistResponse.getStatusCode().is2xxSuccessful() && playlistResponse.getBody() != null) {
 					Map<String, Object> playlist = playlistResponse.getBody();
 					if (playlist == null) {
-						System.err.println("Playlist response body is null");
+						log.error("Playlist response body is null");
 						return getPopularTracksFallback(limit);
 					}
-					System.out.println("Successfully fetched playlist. Keys: " + playlist.keySet());
+					log.info("Successfully fetched playlist. Keys: " + playlist.keySet());
 					
 					// Get tracks from the playlist - they might be in a "tracks" field or we need to fetch them separately
 					Object tracksObj = playlist.get("tracks");
@@ -1412,7 +1458,7 @@ public class SoundWrappedService {
 						@SuppressWarnings("unchecked")
 						List<Map<String, Object>> directTracks = (List<Map<String, Object>>) tracksObj;
 						playlistTracksFromResponse = directTracks;
-						System.out.println("Found " + playlistTracksFromResponse.size() + " tracks directly in playlist response");
+						log.info("Found " + playlistTracksFromResponse.size() + " tracks directly in playlist response");
 					}
 
 					else {
@@ -1421,7 +1467,7 @@ public class SoundWrappedService {
 
 						if (playlistIdFromResponseObj != null) {
 							String playlistIdFromResponse = String.valueOf(playlistIdFromResponseObj);
-							System.out.println("Fetching tracks separately for playlist ID: " + playlistIdFromResponse);
+							log.info("Fetching tracks separately for playlist ID: " + playlistIdFromResponse);
 							playlistTracksFromResponse = getTracksFromPlaylistById(playlistIdFromResponse, accessToken);
 						}
 					}
@@ -1433,30 +1479,30 @@ public class SoundWrappedService {
 							.limit(limit)
 							.collect(java.util.stream.Collectors.toList());
 						
-						System.out.println("Fetched " + topTracks.size() + " first tracks from US chart playlist (in original order)");
+						log.info("Fetched " + topTracks.size() + " first tracks from US chart playlist (in original order)");
 						return topTracks;
 					} else {
-						System.err.println("No tracks found in playlist response");
+						log.error("No tracks found in playlist response");
 					}
 				} else {
-					System.err.println("Failed to fetch playlist. Status: " + playlistResponse.getStatusCode());
+					log.error("Failed to fetch playlist. Status: " + playlistResponse.getStatusCode());
 				}
 			} catch (org.springframework.web.client.HttpClientErrorException e) {
-				System.err.println("HTTP error fetching playlist URN " + playlistUrn + ": " + e.getStatusCode() + " - " + e.getMessage());
-				System.err.println("Response body: " + e.getResponseBodyAsString());
-				System.err.println("Attempted URL: " + soundCloudApiBaseUrl + "/playlists/" + playlistUrn.replace(":", "%3A"));
+				log.error("HTTP error fetching playlist URN " + playlistUrn + ": " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("Response body: " + e.getResponseBodyAsString());
+				log.error("Attempted URL: " + soundCloudApiBaseUrl + "/playlists/" + playlistUrn.replace(":", "%3A"));
 				e.printStackTrace();
 			} catch (Exception e) {
-				System.err.println("Failed to fetch from playlist URN " + playlistUrn + ": " + e.getMessage());
-				System.err.println("Exception type: " + e.getClass().getSimpleName());
+				log.error("Failed to fetch from playlist URN " + playlistUrn + ": " + e.getMessage());
+				log.error("Exception type: " + e.getClass().getSimpleName());
 				e.printStackTrace();
 			}
 			
 			// Fallback to alternative method if playlist fetch fails
-			System.err.println("Falling back to alternative method for popular tracks");
+			log.error("Falling back to alternative method for popular tracks");
 			return getPopularTracksFallback(limit);
 		} catch (Exception e) {
-			System.err.println("Error fetching popular tracks from charts: " + e.getMessage());
+			log.error("Error fetching popular tracks from charts: " + e.getMessage());
 			e.printStackTrace();
 			// Fallback to old method
 			return getPopularTracksFallback(limit);
@@ -1471,13 +1517,13 @@ public class SoundWrappedService {
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for popular tracks. User may need to authenticate.");
+				log.error("No access token available for popular tracks. User may need to authenticate.");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
-			System.out.println("Using fallback method to fetch popular tracks");
+			log.info("Using fallback method to fetch popular tracks");
 			String url = soundCloudApiBaseUrl + "/tracks?limit=" + (limit * 3) + "&linked_partitioning=true";
-			System.out.println("Fallback URL: " + url);
+			log.info("Fallback URL: " + url);
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setBearerAuth(accessToken);
@@ -1493,10 +1539,10 @@ public class SoundWrappedService {
 				new ParameterizedTypeReference<Map<String, Object>>(){}
 			);
 			
-			System.out.println("Fallback response status: " + response.getStatusCode());
+			log.info("Fallback response status: " + response.getStatusCode());
 			Map<String, Object> responseBody = response.getBody();
 			if (responseBody == null) {
-				System.err.println("Fallback method: No response body from SoundCloud API");
+				log.error("Fallback method: No response body from SoundCloud API");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
@@ -1504,12 +1550,12 @@ public class SoundWrappedService {
 			@SuppressWarnings("unchecked")
 			List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
 			if (tracks == null || tracks.isEmpty()) {
-				System.err.println("Fallback method: No tracks in collection from SoundCloud API");
-				System.err.println("Response keys: " + responseBody.keySet());
+				log.error("Fallback method: No tracks in collection from SoundCloud API");
+				log.error("Response keys: " + responseBody.keySet());
 				return new ArrayList<Map<String, Object>>();
 			}
 			
-			System.out.println("Fallback method: Retrieved " + tracks.size() + " tracks from SoundCloud");
+			log.info("Fallback method: Retrieved " + tracks.size() + " tracks from SoundCloud");
 			
 			// Sort by playback_count descending and limit results
 			List<Map<String, Object>> filteredTracks = tracks.stream()
@@ -1525,10 +1571,10 @@ public class SoundWrappedService {
 				.limit(limit)
 				.collect(java.util.stream.Collectors.toList());
 			
-			System.out.println("Fallback method: Returning " + filteredTracks.size() + " filtered tracks");
+			log.info("Fallback method: Returning " + filteredTracks.size() + " filtered tracks");
 			return filteredTracks;
 		} catch (Exception e) {
-			System.err.println("Error in fallback method for popular tracks: " + e.getMessage());
+			log.error("Error in fallback method for popular tracks: " + e.getMessage());
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
 		}
@@ -1552,13 +1598,13 @@ public class SoundWrappedService {
 		try {
 			LocalDate today = LocalDate.now();
 			if (cachedBuzzingTrack != null && cachedBuzzingDate != null && cachedBuzzingDate.equals(today)) {
-				System.out.println("Returning cached Buzzing track for " + today);
+				log.info("Returning cached Buzzing track for " + today);
 				return cachedBuzzingTrack;
 			}
 
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("[Buzzing] No access token available");
+				log.error("[Buzzing] No access token available");
 				return new HashMap<>();
 			}
 
@@ -1578,7 +1624,7 @@ public class SoundWrappedService {
 			);
 
 			if (!playlistsResponse.getStatusCode().is2xxSuccessful() || playlistsResponse.getBody() == null) {
-				System.err.println("[Buzzing] Failed to fetch buzzing-playlists user playlists");
+				log.error("[Buzzing] Failed to fetch buzzing-playlists user playlists");
 				return new HashMap<>();
 			}
 
@@ -1587,7 +1633,7 @@ public class SoundWrappedService {
 
 			// In case body is null or doesn't contain "collection", try to handle it gracefully
 			if (body == null) {
-				System.err.println("[Buzzing] Playlists response body is null");
+				log.error("[Buzzing] Playlists response body is null");
 
 				return new HashMap<String, Object>();
 			}
@@ -1605,12 +1651,12 @@ public class SoundWrappedService {
 			}
 
 			if (playlists == null || playlists.isEmpty()) {
-				System.err.println("[Buzzing] No playlists found for buzzing-playlists user");
+				log.error("[Buzzing] No playlists found for buzzing-playlists user");
 
 				return new HashMap<String, Object>();
 			}
 
-			System.out.println("[Buzzing] Found " + playlists.size() + " playlist(s), collecting tracks...");
+			log.info("[Buzzing] Found " + playlists.size() + " playlist(s), collecting tracks...");
 
 			// Aggregate tracks from all playlists
 			List<Map<String, Object>> allTracks = new ArrayList<>();
@@ -1628,17 +1674,17 @@ public class SoundWrappedService {
 				}
 
 				catch (Exception e) {
-					System.err.println("[Buzzing] Error fetching tracks from playlist " + playlistId + ": " + e.getMessage());
+					log.error("[Buzzing] Error fetching tracks from playlist " + playlistId + ": " + e.getMessage());
 				}
 			}
 
 			if (allTracks.isEmpty()) {
-				System.err.println("[Buzzing] No tracks found across all buzzing playlists");
+				log.error("[Buzzing] No tracks found across all buzzing playlists");
 
 				return new HashMap<String, Object>();
 			}
 
-			System.out.println("[Buzzing] Total tracks collected: " + allTracks.size());
+			log.info("[Buzzing] Total tracks collected: " + allTracks.size());
 
 			// 24-hour timeseed: deterministic pick that changes daily
 			long seed = (long) today.getYear() * 10000 + today.getMonthValue() * 100 + today.getDayOfMonth();
@@ -1647,7 +1693,7 @@ public class SoundWrappedService {
 
 			Map<String, Object> picked = new HashMap<String, Object>(allTracks.get(index));
 			picked.put("buzzing_label", "Artist to watch out for");
-			System.out.println("[Buzzing] Today's buzzing track (#" + index + "): " + picked.get("title"));
+			log.info("[Buzzing] Today's buzzing track (#" + index + "): " + picked.get("title"));
 
 			cachedBuzzingTrack = picked;
 			cachedBuzzingDate = today;
@@ -1656,7 +1702,7 @@ public class SoundWrappedService {
 		}
 
 		catch (Exception e) {
-			System.err.println("[Buzzing] Error: " + e.getMessage());
+			log.error("[Buzzing] Error: " + e.getMessage());
 			e.printStackTrace();
 
 			return new HashMap<String, Object>();
@@ -1678,14 +1724,14 @@ public class SoundWrappedService {
 			LocalDate today = LocalDate.now();
 
 			if (cachedSongOfTheDay != null && cachedSongDate != null && cachedSongDate.equals(today)) {
-				System.out.println("Returning cached song of the day: " + cachedSongOfTheDay.get("title") + " (cached on " + cachedSongDate + ")");
+				log.info("Returning cached song of the day: " + cachedSongOfTheDay.get("title") + " (cached on " + cachedSongDate + ")");
 
 				return cachedSongOfTheDay;
 			}
 
 			// Primary Strategy: Discovery tracks (high engagement, rising tracks)
 			// These are tracks with good engagement metrics but not necessarily in top charts
-			System.out.println("Fetching Song of the Day from discovery tracks...");
+			log.info("Fetching Song of the Day from discovery tracks...");
 			List<Map<String, Object>> discoveryTracks = getDiscoveryTracks(20);
 
 			if (!discoveryTracks.isEmpty()) {
@@ -1715,7 +1761,7 @@ public class SoundWrappedService {
 				}
 
 				catch (Exception e) {
-					System.out.println("Error fetching lyrics for featured track: " + e.getMessage());
+					log.error("Error fetching lyrics for featured track: " + e.getMessage());
 					// Continue without lyrics - not critical
 				}
 
@@ -1723,13 +1769,13 @@ public class SoundWrappedService {
 				cachedSongOfTheDay = selectedTrack;
 				cachedSongDate = today;
 
-				System.out.println("Song of the day (from discovery): " + selectedTrack.get("title") + " (cached for " + today + ")");
+				log.info("Song of the day (from discovery): " + selectedTrack.get("title") + " (cached for " + today + ")");
 
 				return selectedTrack;
 			}
 
 			// Fallback: Use popular tracks positions 11-30 (avoiding top 10 which might overlap with Popular Now)
-			System.out.println("Discovery method returned no tracks, using popular tracks 11-30 as fallback...");
+			log.info("Discovery method returned no tracks, using popular tracks 11-30 as fallback...");
 			List<Map<String, Object>> popularTracks = getPopularTracks(50);
 			if (!popularTracks.isEmpty()) {
 				// Select from tracks 11-30 (avoiding top 10 which might overlap with Popular Now)
@@ -1757,14 +1803,14 @@ public class SoundWrappedService {
 							}
 						}
 					} catch (Exception e) {
-						System.out.println("Error fetching lyrics for featured track: " + e.getMessage());
+						log.error("Error fetching lyrics for featured track: " + e.getMessage());
 						// Continue without lyrics - not critical
 					}
 					
 					cachedSongOfTheDay = selectedTrack;
 					cachedSongDate = today;
 					
-					System.out.println("Song of the day (from popular tracks 11-30): " + selectedTrack.get("title") + " (cached for " + today + ")");
+					log.info("Song of the day (from popular tracks 11-30): " + selectedTrack.get("title") + " (cached for " + today + ")");
 					return selectedTrack;
 				} else if (popularTracks.size() > 0) {
 					// If we don't have enough tracks for 11-30 range, use any available track
@@ -1787,19 +1833,19 @@ public class SoundWrappedService {
 							}
 						}
 					} catch (Exception e) {
-						System.out.println("Error fetching lyrics for featured track: " + e.getMessage());
+						log.error("Error fetching lyrics for featured track: " + e.getMessage());
 						// Continue without lyrics - not critical
 					}
 					
 					cachedSongOfTheDay = selectedTrack;
 					cachedSongDate = today;
 					
-					System.out.println("Song of the day (from popular tracks, limited selection): " + selectedTrack.get("title") + " (cached for " + today + ")");
+					log.info("Song of the day (from popular tracks, limited selection): " + selectedTrack.get("title") + " (cached for " + today + ")");
 					return selectedTrack;
 				}
 			}
 		} catch (Exception e) {
-			System.out.println("Error fetching featured track: " + e.getMessage());
+			log.error("Error fetching featured track: " + e.getMessage());
 			e.printStackTrace();
 		}
 		return new HashMap<String, Object>();
@@ -1817,7 +1863,7 @@ public class SoundWrappedService {
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for discovery tracks.");
+				log.error("No access token available for discovery tracks.");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
@@ -1826,7 +1872,7 @@ public class SoundWrappedService {
 			String url = soundCloudApiBaseUrl + "/tracks?limit=" + (limit * 5) + 
 				"&linked_partitioning=true";
 			
-			System.out.println("Fetching discovery tracks from: " + url);
+			log.info("Fetching discovery tracks from: " + url);
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setBearerAuth(accessToken);
@@ -1844,7 +1890,7 @@ public class SoundWrappedService {
 			if (response.getStatusCode().is2xxSuccessful()) {
 				Map<String, Object> responseBody = response.getBody();
 				if (responseBody == null) {
-					System.err.println("Discovery tracks response body is null");
+					log.error("Discovery tracks response body is null");
 					return new ArrayList<Map<String, Object>>();
 				}
 				@SuppressWarnings("unchecked")
@@ -1897,12 +1943,12 @@ public class SoundWrappedService {
 						.limit(limit)
 						.collect(java.util.stream.Collectors.toList());
 					
-					System.out.println("Found " + filteredTracks.size() + " discovery tracks with good engagement");
+					log.info("Found " + filteredTracks.size() + " discovery tracks with good engagement");
 					return filteredTracks;
 				}
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching discovery tracks: " + e.getMessage());
+			log.error("Error fetching discovery tracks: " + e.getMessage());
 			e.printStackTrace();
 		}
 		return new ArrayList<Map<String, Object>>();
@@ -1915,11 +1961,11 @@ public class SoundWrappedService {
 	 * @return A featured artist or empty map if none available
 	 */
 	public Map<String, Object> getFeaturedArtist(boolean forceRefresh) {
-		System.out.println("getFeaturedArtist() method called (forceRefresh: " + forceRefresh + ")");
+		log.info("getFeaturedArtist() method called (forceRefresh: " + forceRefresh + ")");
 		try {
 			// If force refresh is requested, clear cache first
 			if (forceRefresh) {
-				System.out.println("Force refresh requested - clearing artist cache");
+				log.info("Force refresh requested - clearing artist cache");
 				cachedArtistOfTheDay = null;
 				cachedArtistDate = null;
 			}
@@ -1930,17 +1976,17 @@ public class SoundWrappedService {
 				// Check if cached description is empty - if so, regenerate
 				String cachedDescription = (String) cachedArtistOfTheDay.get("description");
 				if (cachedDescription == null || cachedDescription.trim().isEmpty()) {
-					System.out.println("Cached artist description is empty - forcing regeneration");
+					log.info("Cached artist description is empty - forcing regeneration");
 					cachedArtistOfTheDay = null;
 					cachedArtistDate = null;
 				} else {
-					System.out.println("Returning cached artist of the day: " + cachedArtistOfTheDay.get("username") + " (cached on " + cachedArtistDate + ")");
+					log.info("Returning cached artist of the day: " + cachedArtistOfTheDay.get("username") + " (cached on " + cachedArtistDate + ")");
 					return cachedArtistOfTheDay;
 				}
 			}
 			
 			List<Map<String, Object>> popularTracks = getPopularTracks(50);
-			System.out.println("getFeaturedArtist: Retrieved " + popularTracks.size() + " popular tracks");
+			log.info("getFeaturedArtist: Retrieved " + popularTracks.size() + " popular tracks");
 			if (!popularTracks.isEmpty()) {
 				// Extract unique artists with their trending scores
 				Map<String, Map<String, Object>> artistMap = new HashMap<String, Map<String, Object>>();
@@ -1982,11 +2028,11 @@ public class SoundWrappedService {
 					Map<String, Object> selectedArtist = artistMap.get(selectedArtistId);
 					
 					// Get artist description and popular tracks
-					System.out.println("========================================");
-					System.out.println("Getting description for Artist of the Day: " + selectedArtist.get("username"));
-					System.out.println("========================================");
+					log.info("========================================");
+					log.info("Getting description for Artist of the Day: " + selectedArtist.get("username"));
+					log.info("========================================");
 					String artistDescription = getArtistDescription(selectedArtist);
-					System.out.println("Description result: " + (artistDescription != null ? "SUCCESS (length: " + artistDescription.length() + ")" : "NULL"));
+					log.info("Description result: " + (artistDescription != null ? "SUCCESS (length: " + artistDescription.length() + ")" : "NULL"));
 					
 					// Extract permalink - try multiple fields
 					String artistPermalink = null;
@@ -2017,13 +2063,13 @@ public class SoundWrappedService {
 						selectedArtist.put("permalink", artistPermalink);
 					}
 					
-					System.out.println("Artist permalink extraction - username: " + selectedArtist.get("username") + ", permalink: " + artistPermalink + ", permalink_url: " + selectedArtist.get("permalink_url"));
+					log.info("Artist permalink extraction - username: " + selectedArtist.get("username") + ", permalink: " + artistPermalink + ", permalink_url: " + selectedArtist.get("permalink_url"));
 					
 					// Use the user ID directly from the selected artist object instead of resolving
 					Object userIdObj = selectedArtist.get("id");
 					String userId = userIdObj != null ? String.valueOf(userIdObj) : null;
 					
-					System.out.println("Calling getTracksFromArtist for: " + artistPermalink + " (user ID: " + userId + ")");
+					log.info("Calling getTracksFromArtist for: " + artistPermalink + " (user ID: " + userId + ")");
 					
 					// Try multiple approaches to get tracks
 					List<Map<String, Object>> artistTracks = null;
@@ -2031,28 +2077,28 @@ public class SoundWrappedService {
 					// Approach 1: Try popular-tracks URL directly using the permalink/username we have
 					// Format: soundcloud.com/{permalink}/popular-tracks
 					if (artistPermalink != null && !artistPermalink.isEmpty()) {
-						System.out.println("Attempting Approach 1: Using popular-tracks URL with permalink: " + artistPermalink);
+						log.info("Attempting Approach 1: Using popular-tracks URL with permalink: " + artistPermalink);
 						artistTracks = getTracksFromPopularTracksUrl(artistPermalink, 5);
 						if (artistTracks != null && !artistTracks.isEmpty()) {
-							System.out.println("Approach 1 SUCCESS: Found " + artistTracks.size() + " tracks via popular-tracks URL");
+							log.info("Approach 1 SUCCESS: Found " + artistTracks.size() + " tracks via popular-tracks URL");
 						}
 					}
 					
 					// Approach 2: Try using user ID directly
 					if ((artistTracks == null || artistTracks.isEmpty()) && userId != null) {
-						System.out.println("Attempting Approach 2: Using user ID directly: " + userId);
+						log.info("Attempting Approach 2: Using user ID directly: " + userId);
 						artistTracks = getTracksFromArtistByUserId(userId, 5);
 						if (artistTracks != null && !artistTracks.isEmpty()) {
-							System.out.println("Approach 2 SUCCESS: Found " + artistTracks.size() + " tracks via user ID");
+							log.info("Approach 2 SUCCESS: Found " + artistTracks.size() + " tracks via user ID");
 						}
 					}
 					
 					// Approach 3: Fallback to permalink-based method
 					if ((artistTracks == null || artistTracks.isEmpty()) && artistPermalink != null && !artistPermalink.isEmpty()) {
-						System.out.println("Attempting Approach 3: Using permalink-based method: " + artistPermalink);
+						log.info("Attempting Approach 3: Using permalink-based method: " + artistPermalink);
 						artistTracks = getTracksFromArtist(artistPermalink, 5);
 						if (artistTracks != null && !artistTracks.isEmpty()) {
-							System.out.println("Approach 3 SUCCESS: Found " + artistTracks.size() + " tracks via permalink");
+							log.info("Approach 3 SUCCESS: Found " + artistTracks.size() + " tracks via permalink");
 						}
 					}
 					
@@ -2060,7 +2106,7 @@ public class SoundWrappedService {
 						artistTracks = new ArrayList<Map<String, Object>>();
 					}
 					
-					System.out.println("Final result: getTracksFromArtist returned " + artistTracks.size() + " tracks");
+					log.info("Final result: getTracksFromArtist returned " + artistTracks.size() + " tracks");
 					
 					// Fetch enhanced artist info from TheAudioDB (async/non-blocking)
 					try {
@@ -2079,7 +2125,7 @@ public class SoundWrappedService {
 							}
 						}
 					} catch (Exception e) {
-						System.out.println("Error fetching enhanced artist info: " + e.getMessage());
+						log.error("Error fetching enhanced artist info: " + e.getMessage());
 						// Continue without enhanced info - not critical
 					}
 					
@@ -2090,44 +2136,44 @@ public class SoundWrappedService {
 					result.put("description", finalDescription);
 					result.put("tracks", artistTracks);
 					
-					System.out.println("========================================");
-					System.out.println("Final Artist of the Day result:");
-					System.out.println("  - Username: " + result.get("username"));
-					System.out.println("  - Description: " + (finalDescription.isEmpty() ? "EMPTY" : "PRESENT (length: " + finalDescription.length() + ")"));
+					log.info("========================================");
+					log.info("Final Artist of the Day result:");
+					log.info("  - Username: " + result.get("username"));
+					log.info("  - Description: " + (finalDescription.isEmpty() ? "EMPTY" : "PRESENT (length: " + finalDescription.length() + ")"));
 					if (!finalDescription.isEmpty()) {
-						System.out.println("  - Description preview: " + finalDescription.substring(0, Math.min(100, finalDescription.length())) + "...");
+						log.info("  - Description preview: " + finalDescription.substring(0, Math.min(100, finalDescription.length())) + "...");
 					}
-					System.out.println("  - Tracks: " + (artistTracks != null ? artistTracks.size() : 0));
-					System.out.println("========================================");
+					log.info("  - Tracks: " + (artistTracks != null ? artistTracks.size() : 0));
+					log.info("========================================");
 					
 					// Only cache the result if we have a valid description
 					// This prevents caching empty descriptions that would block regeneration
 					if (!finalDescription.isEmpty()) {
 						cachedArtistOfTheDay = result;
 						cachedArtistDate = today;
-						System.out.println("✓ Cached artist of the day with valid description");
+						log.info("✓ Cached artist of the day with valid description");
 					} else {
-						System.out.println("✗ Not caching artist - description is empty (will regenerate on next request)");
+						log.info("✗ Not caching artist - description is empty (will regenerate on next request)");
 					}
 					
 					@SuppressWarnings("unchecked")
 					List<Map<String, Object>> cachedTracks = (List<Map<String, Object>>) result.get("tracks");
-					System.out.println("Artist of the day: " + selectedArtist.get("username") + ", tracks in result: " + (cachedTracks != null ? cachedTracks.size() : 0));
+					log.info("Artist of the day: " + selectedArtist.get("username") + ", tracks in result: " + (cachedTracks != null ? cachedTracks.size() : 0));
 					
 					// If tracks are still empty, try fallback method directly
 					if (cachedTracks == null || cachedTracks.isEmpty()) {
-						System.err.println("WARNING: Artist tracks are empty after getTracksFromArtist, trying fallback directly...");
+						log.warn("WARNING: Artist tracks are empty after getTracksFromArtist, trying fallback directly...");
 						String accessToken = getAccessTokenForRequest();
 						if (accessToken != null) {
 							List<Map<String, Object>> fallbackTracks = getTracksFromArtistFallback(artistPermalink, 5, accessToken);
 							if (fallbackTracks != null && !fallbackTracks.isEmpty()) {
-								System.out.println("Fallback method returned " + fallbackTracks.size() + " tracks, updating result");
+								log.info("Fallback method returned " + fallbackTracks.size() + " tracks, updating result");
 								result.put("tracks", fallbackTracks);
 							} else {
-								System.err.println("Fallback method also returned 0 tracks");
+								log.error("Fallback method also returned 0 tracks");
 							}
 						} else {
-							System.err.println("Cannot use fallback: no access token available");
+							log.error("Cannot use fallback: no access token available");
 						}
 					}
 					
@@ -2135,7 +2181,7 @@ public class SoundWrappedService {
 				}
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching featured artist: " + e.getMessage());
+			log.error("Error fetching featured artist: " + e.getMessage());
 			e.printStackTrace();
 		}
 		return new HashMap<String, Object>();
@@ -2152,7 +2198,7 @@ public class SoundWrappedService {
 			// Check if we have a cached genre for today
 			LocalDate today = LocalDate.now();
 			if (cachedGenreOfTheDay != null && cachedGenreDate != null && cachedGenreDate.equals(today)) {
-				System.out.println("Returning cached genre of the day: " + cachedGenreOfTheDay.get("genre") + " (cached on " + cachedGenreDate + ")");
+				log.info("Returning cached genre of the day: " + cachedGenreOfTheDay.get("genre") + " (cached on " + cachedGenreDate + ")");
 				return cachedGenreOfTheDay;
 			}
 			
@@ -2194,10 +2240,10 @@ public class SoundWrappedService {
 			cachedGenreOfTheDay = result;
 			cachedGenreDate = today;
 			
-			System.out.println("Featured genre of the day: " + selectedGenre + ", tracks: " + genreTracks.size() + " (cached for " + today + ")");
+			log.info("Featured genre of the day: " + selectedGenre + ", tracks: " + genreTracks.size() + " (cached for " + today + ")");
 			return result;
 		} catch (Exception e) {
-			System.err.println("Error fetching featured genre with tracks: " + e.getMessage());
+			log.error("Error fetching featured genre with tracks: " + e.getMessage());
 			e.printStackTrace();
 			// Return default
 			Map<String, Object> result = new HashMap<String, Object>();
@@ -2219,7 +2265,7 @@ public class SoundWrappedService {
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for genre tag request.");
+				log.error("No access token available for genre tag request.");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
@@ -2228,15 +2274,15 @@ public class SoundWrappedService {
 		String encodedGenre = java.net.URLEncoder.encode(genreName.toLowerCase(), "UTF-8");
 		String tagUrl = "https://soundcloud.com/tags/" + encodedGenre + "/popular-tracks";
 		
-		System.out.println("Fetching tracks from genre tag: " + genreName);
-		System.out.println("Encoded genre: " + encodedGenre);
-		System.out.println("Tag URL: " + tagUrl);
+		log.info("Fetching tracks from genre tag: " + genreName);
+		log.info("Encoded genre: " + encodedGenre);
+		log.info("Tag URL: " + tagUrl);
 		
 		// First, try to resolve the tag URL
 		String url = null;
 		try {
 			String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(tagUrl, "UTF-8");
-			System.out.println("Attempting to resolve tag URL: " + resolveUrl);
+			log.info("Attempting to resolve tag URL: " + resolveUrl);
 			
 			HttpHeaders resolveHeaders = new HttpHeaders();
 			resolveHeaders.setBearerAuth(accessToken);
@@ -2254,7 +2300,7 @@ public class SoundWrappedService {
 			if (resolveResponse.getStatusCode().is2xxSuccessful()) {
 				Map<String, Object> resolved = resolveResponse.getBody();
 				if (resolved == null) {
-					System.out.println("Resolved tag response body is null");
+					log.info("Resolved tag response body is null");
 				} else {
 				Object kind = resolved.get("kind");
 				if ("playlist".equals(kind) || "system-playlist".equals(kind)) {
@@ -2262,20 +2308,20 @@ public class SoundWrappedService {
 					Object playlistId = resolved.get("id");
 					if (playlistId != null) {
 						url = soundCloudApiBaseUrl + "/playlists/" + playlistId + "/tracks?limit=" + (limit * 10) + "&linked_partitioning=true";
-						System.out.println("Resolved to playlist, using URL: " + url);
+						log.info("Resolved to playlist, using URL: " + url);
 					}
 				}
 				}
 			}
 		} catch (Exception e) {
-			System.out.println("Could not resolve tag URL, will try direct /tracks?tags= endpoint: " + e.getMessage());
+			log.info("Could not resolve tag URL, will try direct /tracks?tags= endpoint: " + e.getMessage());
 		}
 		
 		// Fallback to direct /tracks?tags= endpoint if resolve didn't work
 		if (url == null) {
 			url = soundCloudApiBaseUrl + "/tracks?tags=" + encodedGenre + 
 				"&limit=" + (limit * 10) + "&linked_partitioning=true";
-			System.out.println("Using direct tracks endpoint: " + url);
+			log.info("Using direct tracks endpoint: " + url);
 		}
 			
 			try {
@@ -2293,21 +2339,21 @@ public class SoundWrappedService {
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
 				
-				System.out.println("Genre tag response status: " + response.getStatusCode());
+				log.info("Genre tag response status: " + response.getStatusCode());
 				
 				if (!response.getStatusCode().is2xxSuccessful()) {
-					System.err.println("Genre tag API returned non-2xx status: " + response.getStatusCode());
+					log.error("Genre tag API returned non-2xx status: " + response.getStatusCode());
 					return new ArrayList<Map<String, Object>>();
 				}
 				
 				Map<String, Object> responseBody = response.getBody();
 				if (responseBody == null) {
-					System.err.println("No response body from genre tag endpoint");
+					log.error("No response body from genre tag endpoint");
 					return new ArrayList<Map<String, Object>>();
 				}
 				
 				// Log response body keys for debugging
-				System.out.println("Genre tag response body keys: " + responseBody.keySet());
+				log.info("Genre tag response body keys: " + responseBody.keySet());
 				
 				// Extract tracks from paginated response
 				@SuppressWarnings("unchecked")
@@ -2315,15 +2361,15 @@ public class SoundWrappedService {
 				
 				// Log how many tracks were returned
 				if (tracks != null) {
-					System.out.println("Received " + tracks.size() + " tracks from API for genre: " + genreName);
+					log.info("Received " + tracks.size() + " tracks from API for genre: " + genreName);
 					if (tracks.size() > 0) {
 						// Log first track's tags for debugging
 						Map<String, Object> firstTrack = tracks.get(0);
 						Object firstTagList = firstTrack.get("tag_list");
-						System.out.println("Sample track tags: " + firstTagList);
+						log.info("Sample track tags: " + firstTagList);
 					}
 				} else {
-					System.out.println("No tracks in collection (tracks is null)");
+					log.info("No tracks in collection (tracks is null)");
 				}
 				
 				if (tracks == null || tracks.isEmpty()) {
@@ -2332,7 +2378,7 @@ public class SoundWrappedService {
 						@SuppressWarnings("unchecked")
 						List<Map<String, Object>> directTracks = (List<Map<String, Object>>) responseBody;
 						if (directTracks != null && !directTracks.isEmpty()) {
-							System.out.println("Found " + directTracks.size() + " tracks in direct list format");
+							log.info("Found " + directTracks.size() + " tracks in direct list format");
 							
 							// Filter tracks: English titles only and genre must be in tags
 							String genreLower = genreName.toLowerCase();
@@ -2350,14 +2396,14 @@ public class SoundWrappedService {
 								}
 								String title = (String) titleObj;
 								if (!isEnglishTitle(title)) {
-									System.out.println("  Filtered out (non-English): " + title);
+									log.info("  Filtered out (non-English): " + title);
 									continue;
 								}
 								
 								// Check if genre name appears in tag_list
 								Object tagListObj = track.get("tag_list");
 								if (tagListObj == null || !(tagListObj instanceof String)) {
-									System.out.println("  Filtered out (no tags): " + title);
+									log.info("  Filtered out (no tags): " + title);
 									continue;
 								}
 								String tagList = ((String) tagListObj).toLowerCase();
@@ -2390,15 +2436,15 @@ public class SoundWrappedService {
 								}
 								
 								if (!genreFound) {
-									System.out.println("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
+									log.info("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
 									continue;
 								}
 								
-								System.out.println("  ✓ Included: " + title + " | tags: " + tagList);
+								log.info("  ✓ Included: " + title + " | tags: " + tagList);
 								filteredDirectTracks.add(track);
 							}
 							
-							System.out.println("Filtered direct tracks to " + filteredDirectTracks.size() + " with English titles and genre in tags (from " + directTracks.size() + " total)");
+							log.info("Filtered direct tracks to " + filteredDirectTracks.size() + " with English titles and genre in tags (from " + directTracks.size() + " total)");
 							
 							return filteredDirectTracks.stream()
 								.sorted((a, b) -> {
@@ -2410,11 +2456,11 @@ public class SoundWrappedService {
 								.collect(java.util.stream.Collectors.toList());
 						}
 					}
-					System.err.println("No tracks in collection from genre tag endpoint");
+					log.error("No tracks in collection from genre tag endpoint");
 					return new ArrayList<Map<String, Object>>();
 				}
 				
-				System.out.println("Found " + tracks.size() + " tracks in collection");
+				log.info("Found " + tracks.size() + " tracks in collection");
 				
 				// Filter tracks: English titles only and genre must be in tags
 				String genreLower = genreName.toLowerCase();
@@ -2432,14 +2478,14 @@ public class SoundWrappedService {
 					}
 					String title = (String) titleObj;
 					if (!isEnglishTitle(title)) {
-						System.out.println("  Filtered out (non-English): " + title);
+						log.info("  Filtered out (non-English): " + title);
 						continue;
 					}
 					
 					// Check if genre name appears in tag_list
 					Object tagListObj = track.get("tag_list");
 					if (tagListObj == null || !(tagListObj instanceof String)) {
-						System.out.println("  Filtered out (no tags): " + title);
+						log.info("  Filtered out (no tags): " + title);
 						continue;
 					}
 					String tagList = ((String) tagListObj).toLowerCase();
@@ -2472,15 +2518,15 @@ public class SoundWrappedService {
 					}
 					
 					if (!genreFound) {
-						System.out.println("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
+						log.info("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
 						continue;
 					}
 					
-					System.out.println("  ✓ Included: " + title + " | tags: " + tagList);
+					log.info("  ✓ Included: " + title + " | tags: " + tagList);
 					filteredTracks.add(track);
 				}
 				
-				System.out.println("Filtered to " + filteredTracks.size() + " tracks with English titles and genre in tags (from " + tracks.size() + " total)");
+				log.info("Filtered to " + filteredTracks.size() + " tracks with English titles and genre in tags (from " + tracks.size() + " total)");
 				
 				// Sort by playback_count and limit
 				return filteredTracks.stream()
@@ -2492,15 +2538,15 @@ public class SoundWrappedService {
 					.limit(limit)
 					.collect(java.util.stream.Collectors.toList());
 			} catch (HttpClientErrorException e) {
-				System.err.println("HTTP error for genre " + genreName + ": " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("HTTP error for genre " + genreName + ": " + e.getStatusCode() + " - " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
 			} catch (Exception e) {
-				System.err.println("Error fetching tracks for genre " + genreName + ": " + e.getMessage());
+				log.error("Error fetching tracks for genre " + genreName + ": " + e.getMessage());
 				e.printStackTrace();
 				return new ArrayList<Map<String, Object>>();
 			}
 		} catch (Exception e) {
-			System.err.println("Error fetching tracks from genre tag " + genreName + ": " + e.getMessage());
+			log.error("Error fetching tracks from genre tag " + genreName + ": " + e.getMessage());
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
 		}
@@ -2598,19 +2644,16 @@ public class SoundWrappedService {
 	 */
 	private String getGenreDescription(String genreName) {
 		// PRIORITY ORDER: Groq > Hardcoded > Generic
-		
-		System.out.println("========================================");
-		System.out.println("Getting genre description for: " + genreName);
-		System.out.println("========================================");
+		log.info("Getting genre description for: " + genreName);
 		
 		// 1. Try Groq API first (highest priority) - ensures context-aware descriptions
 		String groqDescription = getGroqDescription(genreName, "music genre");
 		if (groqDescription != null && !groqDescription.trim().isEmpty()) {
-			System.out.println("✓ Successfully got Groq description for genre: " + genreName);
+			log.info("✓ Successfully got Groq description for genre: " + genreName);
 			return groqDescription;
 		}
 
-		System.out.println("✗ Groq description failed for genre: " + genreName + ", using generic fallback");
+		log.info("✗ Groq description failed for genre: " + genreName + ", using generic fallback");
 
 		// Final fallback: generic description
 		return genreName.substring(0, 1).toUpperCase() + genreName.substring(1)
@@ -2637,9 +2680,9 @@ public class SoundWrappedService {
 	 * @return A description of the artist, or null if no verified information is available
 	 */
 	private String getArtistDescription(Map<String, Object> artist) {
-		System.out.println("========================================");
-		System.out.println("getArtistDescription called");
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("getArtistDescription called");
+		log.info("========================================");
 		
 		String username = (String) artist.getOrDefault("username", "");
 		String fullName = (String) artist.getOrDefault("full_name", "");
@@ -2648,17 +2691,17 @@ public class SoundWrappedService {
 		Object trackCountObj = artist.get("track_count");
 		long trackCount = trackCountObj instanceof Number ? ((Number) trackCountObj).longValue() : 0;
 		
-		System.out.println("  - Username: " + username);
-		System.out.println("  - Full name: " + fullName);
-		System.out.println("  - Followers: " + followersCount);
-		System.out.println("  - Track count: " + trackCount);
+		log.info("  - Username: " + username);
+		log.info("  - Full name: " + fullName);
+		log.info("  - Followers: " + followersCount);
+		log.info("  - Track count: " + trackCount);
 		
 		// Determine search terms for Wikipedia check
 		// Try username first, then fullName, as username is more likely to match Wikipedia
 		String searchTerm = username != null && !username.isEmpty() ? username : 
 			(fullName != null && !fullName.isEmpty() ? fullName : null);
 		
-		System.out.println("  - Search term: " + searchTerm);
+		log.info("  - Search term: " + searchTerm);
 		
 		// With SerpAPI, Wikipedia, and Google Knowledge Graph, we can try OpenAI for ANY artist
 		// SerpAPI can find information about most artists, even if they don't have Wikipedia entries
@@ -2669,59 +2712,59 @@ public class SoundWrappedService {
 		boolean hasGoogleAboutSection = false;
 		
 		if (searchTerm != null) {
-			System.out.println("  - Checking Wikipedia entry for: " + searchTerm);
+			log.info("  - Checking Wikipedia entry for: " + searchTerm);
 			hasWikipediaEntry = checkWikipediaEntry(searchTerm);
-			System.out.println("  - Has Wikipedia entry: " + hasWikipediaEntry);
+			log.info("  - Has Wikipedia entry: " + hasWikipediaEntry);
 			
-			System.out.println("  - Checking Google Knowledge Graph for: " + searchTerm);
+			log.info("  - Checking Google Knowledge Graph for: " + searchTerm);
 			hasGoogleAboutSection = checkGoogleKnowledgeGraph(searchTerm);
-			System.out.println("  - Has Google KG entry: " + hasGoogleAboutSection);
+			log.info("  - Has Google KG entry: " + hasGoogleAboutSection);
 		} else {
-			System.out.println("  - Skipping Wikipedia/Google KG checks (search term is null)");
+			log.info("  - Skipping Wikipedia/Google KG checks (search term is null)");
 		}
 		
 		// Always try OpenAI - let it decide if it can generate a description
 		// SerpAPI will provide comprehensive web search results even for obscure artists
-		System.out.println("  ✓ Proceeding with OpenAI description generation for artist");
-		System.out.println("  - Followers: " + followersCount);
-		System.out.println("  - Has Wikipedia: " + hasWikipediaEntry);
-		System.out.println("  - Has Google KG: " + hasGoogleAboutSection);
-		System.out.println("  - Will use SerpAPI, Wikipedia, and Google KG for research");
+		log.info("  ✓ Proceeding with OpenAI description generation for artist");
+		log.info("  - Followers: " + followersCount);
+		log.info("  - Has Wikipedia: " + hasWikipediaEntry);
+		log.info("  - Has Google KG: " + hasGoogleAboutSection);
+		log.info("  - Will use SerpAPI, Wikipedia, and Google KG for research");
 		
 		// PRIORITY ORDER: Groq API (free, with Wikipedia/Google KG/SerpAPI research)
 		// We do NOT fall back to SoundCloud bio - Groq must generate the description
 		
 		// Use Groq API with Wikipedia, Google Knowledge Graph, and SerpAPI research
 		if (searchTerm != null && !searchTerm.trim().isEmpty()) {
-			System.out.println("  - Calling getGroqDescription for: " + searchTerm + " (music artist)");
+			log.info("  - Calling getGroqDescription for: " + searchTerm + " (music artist)");
 			try {
 				String groqDescription = getGroqDescription(searchTerm, "music artist");
 				if (groqDescription != null && !groqDescription.trim().isEmpty()) {
-					System.out.println("  ✓ Successfully got Groq description (length: " + groqDescription.length() + " chars)");
-					System.out.println("  - Preview: " + groqDescription.substring(0, Math.min(100, groqDescription.length())) + "...");
+					log.info("  ✓ Successfully got Groq description (length: " + groqDescription.length() + " chars)");
+					log.info("  - Preview: " + groqDescription.substring(0, Math.min(100, groqDescription.length())) + "...");
 					return groqDescription;
 				} else {
-					System.out.println("  ✗ Groq description returned null or empty");
-					System.out.println("  - This could be due to:");
-					System.out.println("    1. API key issues");
-					System.out.println("    2. Rate limiting");
-					System.out.println("    3. Insufficient information found");
-					System.out.println("    4. API error");
+					log.info("  ✗ Groq description returned null or empty");
+					log.info("  - This could be due to:");
+					log.info("    1. API key issues");
+					log.info("    2. Rate limiting");
+					log.info("    3. Insufficient information found");
+					log.info("    4. API error");
 				}
 			} catch (Exception e) {
-				System.out.println("  ✗ Exception during Groq description generation: " + e.getClass().getSimpleName());
-				System.out.println("  - Message: " + e.getMessage());
+				log.info("  ✗ Exception during Groq description generation: " + e.getClass().getSimpleName());
+				log.info("  - Message: " + e.getMessage());
 				e.printStackTrace();
 			}
 		} else {
-			System.out.println("  ✗ Search term is null or empty, cannot get Groq description");
-			System.out.println("  - Username: " + username);
-			System.out.println("  - Full name: " + fullName);
+			log.info("  ✗ Search term is null or empty, cannot get Groq description");
+			log.info("  - Username: " + username);
+			log.info("  - Full name: " + fullName);
 		}
 		
 		// Return null if Groq fails - no fallback to SoundCloud bio
 		// This ensures we only show AI-generated descriptions based on verified sources
-		System.out.println("  ✗ Returning null - description generation failed");
+		log.info("  ✗ Returning null - description generation failed");
 		return null;
 	}
 	
@@ -2733,12 +2776,12 @@ public class SoundWrappedService {
 	 * @return true if a Wikipedia entry exists, false otherwise
 	 */
 	private boolean checkWikipediaEntry(String searchTerm) {
-		System.out.println("    [checkWikipediaEntry] Checking for: " + searchTerm);
+		log.info("    [checkWikipediaEntry] Checking for: " + searchTerm);
 		try {
 			// Wikipedia API endpoint for searching
 			String encodedSearch = java.net.URLEncoder.encode(searchTerm, "UTF-8");
 			String wikiUrl = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodedSearch;
-			System.out.println("    [checkWikipediaEntry] URL: " + wikiUrl);
+			log.info("    [checkWikipediaEntry] URL: " + wikiUrl);
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.set("User-Agent", "SoundWrapped/1.0 (https://soundwrapped.com; contact@example.com)");
@@ -2765,7 +2808,7 @@ public class SoundWrappedService {
 		} catch (Exception e) {
 			// If Wikipedia API call fails, silently return false
 			// This prevents API failures from blocking the description generation
-			System.out.println("Wikipedia check failed for '" + searchTerm + "': " + e.getMessage());
+			log.info("[checkWikipediaEntry] Wikipedia check failed for '" + searchTerm + "': " + e.getMessage());
 		}
 		
 		return false;
@@ -2949,7 +2992,7 @@ public class SoundWrappedService {
 	 * @return true if a Knowledge Graph entry exists with detailed description, false otherwise
 	 */
 	private boolean checkGoogleKnowledgeGraph(String searchTerm) {
-		System.out.println("    [checkGoogleKnowledgeGraph] Checking for: " + searchTerm);
+		log.info("[checkGoogleKnowledgeGraph] Checking for: " + searchTerm);
 		try {
 			// Google Knowledge Graph Search API endpoint
 			String encodedQuery = java.net.URLEncoder.encode(searchTerm, "UTF-8");
@@ -2958,7 +3001,7 @@ public class SoundWrappedService {
 				"&key=" + googleKnowledgeGraphApiKey +
 				"&limit=1" +
 				"&indent=true";
-			System.out.println("    [checkGoogleKnowledgeGraph] URL: " + kgUrl.replace(googleKnowledgeGraphApiKey, "***"));
+			log.info("[checkGoogleKnowledgeGraph] URL: " + kgUrl.replace(googleKnowledgeGraphApiKey, "***"));
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
@@ -3001,7 +3044,7 @@ public class SoundWrappedService {
 		} catch (Exception e) {
 			// If Google Knowledge Graph API call fails, silently return false
 			// This prevents API failures from blocking the description generation
-			System.out.println("Google Knowledge Graph check failed for '" + searchTerm + "': " + e.getMessage());
+			log.info("[checkGoogleKnowledgeGraph] Google Knowledge Graph check failed for '" + searchTerm + "': " + e.getMessage());
 		}
 		
 		return false;
@@ -3074,7 +3117,7 @@ public class SoundWrappedService {
 			}
 		} catch (Exception e) {
 			// If Google Knowledge Graph API call fails, return null
-			System.out.println("Google Knowledge Graph description fetch failed for '" + searchTerm + "': " + e.getMessage());
+			log.info("[checkGoogleKnowledgeGraph] Google Knowledge Graph description fetch failed for '" + searchTerm + "': " + e.getMessage());
 		}
 		
 		return null;
@@ -3088,9 +3131,9 @@ public class SoundWrappedService {
 	 * @return Formatted search results combining knowledge graph, answer box, and top organic results, or null if not found
 	 */
 	private String getSerpAPIDescription(String searchTerm) {
-		System.out.println("========================================");
-		System.out.println("SerpAPI search called for: " + searchTerm);
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("SerpAPI search called for: " + searchTerm);
+		log.info("========================================");
 		
 		// Check if API key is configured
 		if (serpApiKey == null || serpApiKey.trim().isEmpty()) {
@@ -3098,18 +3141,18 @@ public class SoundWrappedService {
 			String systemPropKey = System.getProperty("SERPAPI_API_KEY");
 			if (systemPropKey != null && !systemPropKey.trim().isEmpty()) {
 				serpApiKey = systemPropKey;
-				System.out.println("  - SerpAPI key loaded from system property");
+				log.info("  - SerpAPI key loaded from system property");
 			} else {
 				String envKey = System.getenv("SERPAPI_API_KEY");
 				if (envKey != null && !envKey.trim().isEmpty()) {
 					serpApiKey = envKey;
-					System.out.println("  - SerpAPI key loaded from environment variable");
+					log.info("  - SerpAPI key loaded from environment variable");
 				}
 			}
 		}
 		
 		if (serpApiKey == null || serpApiKey.trim().isEmpty()) {
-			System.err.println("✗ SerpAPI key is not configured");
+			log.error("✗ SerpAPI key is not configured");
 			return null;
 		}
 		
@@ -3121,7 +3164,7 @@ public class SoundWrappedService {
 				"&engine=google" +
 				"&num=5"; // Get top 5 organic results
 			
-			System.out.println("  - SerpAPI URL: " + serpApiUrl.replace(serpApiKey, "***"));
+			log.info("  - SerpAPI URL: " + serpApiUrl.replace(serpApiKey, "***"));
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
@@ -3134,11 +3177,11 @@ public class SoundWrappedService {
 				new ParameterizedTypeReference<Map<String, Object>>() {}
 			);
 			
-			System.out.println("  - SerpAPI response status: " + response.getStatusCode());
+			log.info("  - SerpAPI response status: " + response.getStatusCode());
 			
 			Map<String, Object> responseBody = response.getBody();
 			if (responseBody == null) {
-				System.out.println("  ✗ SerpAPI response body is null");
+				log.info("  ✗ SerpAPI response body is null");
 				return null;
 			}
 			
@@ -3151,7 +3194,7 @@ public class SoundWrappedService {
 				String description = (String) knowledgeGraph.get("description");
 				if (description != null && !description.trim().isEmpty()) {
 					result.append("Knowledge Graph: ").append(description).append("\n\n");
-					System.out.println("  ✓ Found Knowledge Graph description");
+					log.info("  ✓ Found Knowledge Graph description");
 				}
 				
 				// Get extended description if available
@@ -3161,6 +3204,7 @@ public class SoundWrappedService {
 					String link = (String) descriptionSource.get("link");
 					if (link != null) {
 						result.append("Source: ").append(link).append("\n\n");
+						log.info("  ✓ Found Knowledge Graph source");
 					}
 				}
 			}
@@ -3172,12 +3216,13 @@ public class SoundWrappedService {
 				String answer = (String) answerBox.get("answer");
 				if (answer != null && !answer.trim().isEmpty()) {
 					result.append("Quick Facts: ").append(answer).append("\n\n");
-					System.out.println("  ✓ Found Answer Box");
+					log.info("  ✓ Found Answer Box");
 				}
 				
 				String snippet = (String) answerBox.get("snippet");
 				if (snippet != null && !snippet.trim().isEmpty()) {
 					result.append("Details: ").append(snippet).append("\n\n");
+					log.info("  ✓ Found Answer Box details");
 				}
 			}
 			
@@ -3194,7 +3239,7 @@ public class SoundWrappedService {
 						result.append("- ").append(snippet).append("\n");
 					}
 				}
-				System.out.println("  ✓ Found " + count + " organic results");
+				log.info("  ✓ Found " + count + " organic results");
 			}
 			
 			// Extract related questions if available
@@ -3215,25 +3260,25 @@ public class SoundWrappedService {
 						result.append("\n");
 					}
 				}
-				System.out.println("  ✓ Found " + count + " related questions");
+				log.info("  ✓ Found " + count + " related questions");
 			}
 			
 			String finalResult = result.toString().trim();
 			if (finalResult.isEmpty()) {
-				System.out.println("  ✗ No information extracted from SerpAPI response");
+				log.info("  ✗ No information extracted from SerpAPI response");
 				return null;
 			}
 			
-			System.out.println("  ✓ SerpAPI search successful (result length: " + finalResult.length() + " chars)");
+			log.info("  ✓ SerpAPI search successful (result length: " + finalResult.length() + " chars)");
 			return finalResult;
 			
 		} catch (HttpClientErrorException e) {
-			System.err.println("  ✗ HTTP ERROR calling SerpAPI for '" + searchTerm + "'");
-			System.err.println("Status Code: " + e.getStatusCode());
-			System.err.println("Response Body: " + e.getResponseBodyAsString());
+			log.error("  ✗ HTTP ERROR calling SerpAPI for '" + searchTerm + "'");
+			log.error("Status Code: " + e.getStatusCode());
+			log.error("Response Body: " + e.getResponseBodyAsString());
 			return null;
 		} catch (Exception e) {
-			System.err.println("  ✗ Exception calling SerpAPI for '" + searchTerm + "': " + e.getMessage());
+			log.error("  ✗ Exception calling SerpAPI for '" + searchTerm + "': " + e.getMessage());
 			e.printStackTrace();
 			return null;
 		}
@@ -3256,28 +3301,38 @@ public class SoundWrappedService {
 	 * @return Description from Groq, or null if not found or API call fails
 	 */
 	@org.springframework.cache.annotation.Cacheable(value = "groqDescriptions", key = "#entityName.toLowerCase() + '|' + #entityType.toLowerCase()", unless = "#result == null || #result.isEmpty()")
-	private String getGroqDescription(String entityName, String entityType) {
-		// Force immediate output
-		System.out.flush();
-		System.err.flush();
-		
-		System.out.println("========================================");
-		System.out.println("getGroqDescription called for: " + entityName + " (" + entityType + ")");
-		System.out.flush();
-		System.err.println("========================================");
-		System.err.println("getGroqDescription called for: " + entityName + " (" + entityType + ")");
-		System.err.println("========================================");
-		System.err.flush();
-		
+	private String getGroqDescription(String entityName, String entityType) {		
+		log.info("========================================");
+		log.info("getGroqDescription called for: " + entityName + " (" + entityType + ")");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
+		log.info("========================================");
 		// Use Groq API (free and fast)
-		System.out.println("  [GROQ] Using Groq API (free tier, fast inference)");
+		log.info("  [GROQ] Using Groq API (free tier, fast inference)");
 		
 		// Diagnostic: Check Groq API key status
-		System.out.println("  [DIAGNOSTIC] Initial Groq API key check:");
-		System.out.println("  - @Value injected groqApiKey: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "NULL/EMPTY" : "PRESENT (length: " + this.groqApiKey.length() + ")"));
-		System.out.println("  - System property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
-		System.out.println("  - Environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
-		System.out.flush();
+		log.info("  [DIAGNOSTIC] Initial Groq API key check:");
+		log.info("  - @Value injected groqApiKey: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "NULL/EMPTY" : "PRESENT (length: " + this.groqApiKey.length() + ")"));
+		log.info("  - System property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
+		log.info("  - Environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
+		log.info("========================================");
 		
 		// Check if Groq API key is loaded - try multiple sources
 		String apiKey = groqApiKey;
@@ -3286,85 +3341,80 @@ public class SoundWrappedService {
 			String systemPropKey = System.getProperty("GROQ_API_KEY");
 			if (systemPropKey != null && !systemPropKey.trim().isEmpty()) {
 				apiKey = systemPropKey;
-				System.out.println("  - Groq API key loaded from system property");
+				log.info("  - Groq API key loaded from system property");
 			} else {
 				// Try environment variable as last resort
 				String envKey = System.getenv("GROQ_API_KEY");
 				if (envKey != null && !envKey.trim().isEmpty()) {
 					apiKey = envKey;
-					System.out.println("  - Groq API key loaded from environment variable");
+					log.info("  - Groq API key loaded from environment variable");
 				}
 			}
 		}
 		
 		if (apiKey == null || apiKey.trim().isEmpty()) {
-			System.out.println("✗ Groq API key is not configured");
-			System.out.println("  - Checked @Value injection: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "not found" : "found"));
-			System.out.println("  - Checked system property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "found" : "not found"));
-			System.out.println("  - Checked environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "found" : "not found"));
-			System.out.println("  - Please ensure GROQ_API_KEY is set in .env file or as environment variable");
-			System.err.println("✗ Groq API key is not configured");
-			System.err.println("  - Checked @Value injection: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "not found" : "found"));
-			System.err.println("  - Checked system property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "found" : "not found"));
-			System.err.println("  - Checked environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "found" : "not found"));
-			System.err.println("  - Please ensure GROQ_API_KEY is set in .env file or as environment variable");
+			log.info("✗ Groq API key is not configured");
+			log.info("  - Checked @Value injection: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "not found" : "found"));
+			log.info("  - Checked system property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "found" : "not found"));
+			log.info("  - Checked environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "found" : "not found"));
+			log.info("  - Please ensure GROQ_API_KEY is set in .env file or as environment variable");
+			log.error("✗ Groq API key is not configured");
 			return null;
 		}
-		System.out.println("  - Groq API key configured (length: " + apiKey.length() + ", starts with: " + apiKey.substring(0, Math.min(7, apiKey.length())) + "...)");
-		System.err.println("  - Groq API key configured (length: " + apiKey.length() + ", starts with: " + apiKey.substring(0, Math.min(7, apiKey.length())) + "...)");
+		log.info("  - Groq API key configured (length: " + apiKey.length() + ", starts with: " + apiKey.substring(0, Math.min(7, apiKey.length())) + "...)");
 		
 		// Get Groq base URL (defaults to OpenAI-compatible endpoint)
 		String baseUrl = groqBaseUrl != null && !groqBaseUrl.trim().isEmpty() ? groqBaseUrl : "https://api.groq.com/openai/v1";
-		System.out.println("  - Groq base URL: " + baseUrl);
+		log.info("  - Groq base URL: " + baseUrl);
 		
 		// Declare apiUrl outside try block so it's accessible in catch block
 		String apiUrl = null;
 		
 		try {
 			// Step 1: Conduct research first (Wikipedia, Google KG, SerpAPI)
-			System.out.println("  [STEP 1] Conducting research for " + entityType + ": " + entityName);
+			log.info("  [STEP 1] Conducting research for " + entityType + ": " + entityName);
 			
 			String searchTerm = entityName + " " + entityType;
 			StringBuilder researchContext = new StringBuilder();
 			
 			// Get Wikipedia information
-			System.out.println("  - Searching Wikipedia...");
+			log.info("  - Searching Wikipedia...");
 			String wikiInfo = getWikipediaDescription(searchTerm);
 			if (wikiInfo != null && !wikiInfo.trim().isEmpty()) {
 				researchContext.append("Wikipedia Information:\n").append(wikiInfo).append("\n\n");
-				System.out.println("  ✓ Found Wikipedia information (length: " + wikiInfo.length() + " chars)");
+				log.info("  ✓ Found Wikipedia information (length: " + wikiInfo.length() + " chars)");
 			} else {
-				System.out.println("  ✗ No Wikipedia information found");
+				log.info("  ✗ No Wikipedia information found");
 			}
 			
 			// Get Google Knowledge Graph information
-			System.out.println("  - Searching Google Knowledge Graph...");
+			log.info("  - Searching Google Knowledge Graph...");
 			String googleKGInfo = getGoogleKnowledgeGraphDescription(searchTerm);
 			if (googleKGInfo != null && !googleKGInfo.trim().isEmpty()) {
 				researchContext.append("Google Knowledge Graph Information:\n").append(googleKGInfo).append("\n\n");
-				System.out.println("  ✓ Found Google KG information (length: " + googleKGInfo.length() + " chars)");
+				log.info("  ✓ Found Google KG information (length: " + googleKGInfo.length() + " chars)");
 			} else {
-				System.out.println("  ✗ No Google Knowledge Graph information found");
+				log.info("  ✗ No Google Knowledge Graph information found");
 			}
 			
 			// Get SerpAPI web search information
-			System.out.println("  - Searching web via SerpAPI...");
+			log.info("  - Searching web via SerpAPI...");
 			String serpApiInfo = getSerpAPIDescription(searchTerm);
 			if (serpApiInfo != null && !serpApiInfo.trim().isEmpty()) {
 				researchContext.append("Web Search Information:\n").append(serpApiInfo).append("\n\n");
-				System.out.println("  ✓ Found SerpAPI information (length: " + serpApiInfo.length() + " chars)");
+				log.info("  ✓ Found SerpAPI information (length: " + serpApiInfo.length() + " chars)");
 			} else {
-				System.out.println("  ✗ No SerpAPI information found");
+				log.info("  ✗ No SerpAPI information found");
 			}
 			
 			// Check if we have any research data
 			if (researchContext.length() == 0) {
-				System.out.println("  ✗ No research data found from any source");
+				log.info("  ✗ No research data found from any source");
 				return null;
 			}
 			
 			// Step 2: Build prompt with research context
-			System.out.println("  [STEP 2] Building prompt with research context (total length: " + researchContext.length() + " chars)");
+			log.info("  [STEP 2] Building prompt with research context (total length: " + researchContext.length() + " chars)");
 			String prompt;
 			if ("music genre".equals(entityType)) {
 				prompt = String.format(
@@ -3386,16 +3436,16 @@ public class SoundWrappedService {
 					entityName, researchContext.toString()
 				);
 			} else {
-				System.err.println("Unknown entity type: " + entityType);
+				log.error("Unknown entity type: " + entityType);
 				return null;
 			}
 			
 			// Step 3: Call Groq API with research context
 			apiUrl = baseUrl + "/chat/completions";
 			
-			System.out.println("  [STEP 3] Calling Groq API to generate description");
-			System.out.println("  - Groq API URL: " + apiUrl);
-			System.out.println("  - API Key (first 10 chars): " + (apiKey != null && apiKey.length() > 10 ? apiKey.substring(0, 10) + "..." : "N/A"));
+			log.info("  [STEP 3] Calling Groq API to generate description");
+			log.info("  - Groq API URL: " + apiUrl);
+			log.info("  - API Key (first 10 chars): " + (apiKey != null && apiKey.length() > 10 ? apiKey.substring(0, 10) + "..." : "N/A"));
 			
 			// Build request body for Groq Chat API (simple chat completion, no function calling)
 			// Using llama-3.3-70b-versatile (llama-3.1-70b-versatile was decommissioned)
@@ -3415,8 +3465,8 @@ public class SoundWrappedService {
 			headers.setBearerAuth(apiKey);
 			HttpEntity<Map<String, Object>> request = new HttpEntity<Map<String, Object>>(requestBody, headers);
 			
-			System.out.println("  - Making HTTP POST request to Groq...");
-			System.out.flush();
+			log.info("  - Making HTTP POST request to Groq...");
+			log.info("  - Request Body: " + requestBody);
 			
 			ResponseEntity<Map<String, Object>> response;
 			try {
@@ -3426,32 +3476,31 @@ public class SoundWrappedService {
 					request,
 					new ParameterizedTypeReference<Map<String, Object>>() {}
 				);
-				System.out.println("  - Groq API call completed successfully");
-				System.out.flush();
-				} catch (Exception apiException) {
-					System.out.flush();
-					System.err.flush();
-					System.out.println("  ✗ EXCEPTION DURING API CALL:");
-					System.out.println("  - Exception type: " + apiException.getClass().getName());
-					System.out.println("  - Exception message: " + apiException.getMessage());
-					if (apiException instanceof org.springframework.web.client.HttpClientErrorException) {
-						org.springframework.web.client.HttpClientErrorException httpEx = (org.springframework.web.client.HttpClientErrorException) apiException;
-						System.out.println("  - HTTP Status: " + httpEx.getStatusCode());
-						String responseBody = httpEx.getResponseBodyAsString();
-						System.out.println("  - Response Body: " + responseBody);
-						System.err.println("  ✗ HTTP ERROR: " + httpEx.getStatusCode() + " - " + responseBody);
-					}
-					apiException.printStackTrace();
-					System.out.flush();
-					System.err.flush();
-					throw apiException; // Re-throw to be caught by outer catch blocks
+				log.info("  - Groq API call completed successfully");
+			}
+
+			catch (Exception apiException) {
+				log.error("  ✗ EXCEPTION DURING API CALL:");
+				log.error("  - Exception type: " + apiException.getClass().getName());
+				log.error("  - Exception message: " + apiException.getMessage());
+
+				if (apiException instanceof org.springframework.web.client.HttpClientErrorException) {
+					org.springframework.web.client.HttpClientErrorException httpEx = (org.springframework.web.client.HttpClientErrorException) apiException;
+					log.error("  - HTTP Status: " + httpEx.getStatusCode());
+					String responseBody = httpEx.getResponseBodyAsString();
+					log.error("  - Response Body: " + responseBody);
+					log.error("  ✗ HTTP ERROR: " + httpEx.getStatusCode() + " - " + responseBody);
 				}
-				
-				System.out.println("  - Groq API response status: " + response.getStatusCode());
+
+				apiException.printStackTrace();
+				throw apiException; // Re-throw to be caught by outer catch blocks
+			}
+
+			log.info("  - Groq API response status: " + response.getStatusCode());
 				
 				Map<String, Object> responseBody = response.getBody();
 				if (responseBody == null) {
-					System.out.println("  ✗ Groq response body is null");
+					log.error("  ✗ Groq response body is null");
 					return null;
 				}
 				
@@ -3459,14 +3508,14 @@ public class SoundWrappedService {
 				if (responseBody.containsKey("error")) {
 					@SuppressWarnings("unchecked")
 					Map<String, Object> error = (Map<String, Object>) responseBody.get("error");
-					System.err.println("  ✗ Groq API error: " + error);
+					log.error("  ✗ Groq API error: " + error);
 					return null;
 				}
 				
 				@SuppressWarnings("unchecked")
 				List<Map<String, Object>> choices = (List<Map<String, Object>>) responseBody.get("choices");
 				if (choices == null || choices.isEmpty()) {
-					System.out.println("  ✗ No choices in Groq response");
+					log.error("  ✗ No choices in Groq response");
 					return null;
 				}
 				
@@ -3475,9 +3524,9 @@ public class SoundWrappedService {
 				// Check finish_reason
 				Object finishReason = firstChoice.get("finish_reason");
 				if (finishReason != null) {
-					System.out.println("  - Finish reason: " + finishReason);
+					log.info("  - Finish reason: " + finishReason);
 					if ("content_filter".equals(finishReason)) {
-						System.err.println("  ✗ Response was filtered by content filter");
+						log.error("  ✗ Response was filtered by content filter");
 						return null;
 					}
 				}
@@ -3485,7 +3534,7 @@ public class SoundWrappedService {
 				@SuppressWarnings("unchecked")
 				Map<String, Object> message = (Map<String, Object>) firstChoice.get("message");
 				if (message == null) {
-					System.out.println("  ✗ No message in Groq response choice");
+					log.error("  ✗ No message in Groq response choice");
 					return null;
 				}
 				
@@ -3493,23 +3542,23 @@ public class SoundWrappedService {
 				Object contentObj = message.get("content");
 				String text = null;
 				
-				System.out.println("  - Checking response content from Groq...");
-				System.out.println("  - Content object type: " + (contentObj != null ? contentObj.getClass().getName() : "null"));
+				log.info("  - Checking response content from Groq...");
+				log.info("  - Content object type: " + (contentObj != null ? contentObj.getClass().getName() : "null"));
 				
 				// Handle content
 				if (contentObj != null) {
 					if (contentObj instanceof String) {
 						text = (String) contentObj;
-						System.out.println("  - Content is string, length: " + (text != null ? text.length() : 0));
+						log.info("  - Content is string, length: " + (text != null ? text.length() : 0));
 						if (text != null && text.length() > 0) {
-							System.out.println("  - Content preview: " + text.substring(0, Math.min(200, text.length())) + "...");
+							log.info("  - Content preview: " + text.substring(0, Math.min(200, text.length())) + "...");
 						}
 					} else {
-						System.out.println("  - Content is not a string, converting...");
+						log.info("  - Content is not a string, converting...");
 						text = contentObj.toString();
 					}
 				} else {
-					System.out.println("  - Content object is null");
+					log.info("  - Content object is null");
 				}
 				
 				if (text != null && text.trim().length() > 20) {
@@ -3519,7 +3568,7 @@ public class SoundWrappedService {
 						trimmed.contains("not enough information") || trimmed.contains("unable to find") ||
 						trimmed.contains("no specific information") || trimmed.contains("limited information") ||
 						trimmed.contains("i cannot provide") || trimmed.contains("i'm unable to")) {
-						System.out.println("  ✗ Groq indicated no information available for '" + entityName + "'");
+						log.error("  ✗ Groq indicated no information available for '" + entityName + "'");
 						return null;
 					}
 					
@@ -3532,114 +3581,103 @@ public class SoundWrappedService {
 						return originalText.substring(0, 997) + "...";
 					}
 					
-					System.out.println("  ✓ Successfully got Groq description (length: " + originalText.length() + " chars)");
-					System.out.println("  - Preview: " + originalText.substring(0, Math.min(150, originalText.length())) + "...");
+					log.info("  ✓ Successfully got Groq description (length: " + originalText.length() + " chars)");
+					log.info("  - Preview: " + originalText.substring(0, Math.min(150, originalText.length())) + "...");
 					return originalText;
 				} else {
 					if (text == null) {
-						System.out.println("  ✗ Groq response text is null");
+						log.error("  ✗ Groq response text is null");
 					} else {
-						System.out.println("  ✗ Groq response text is too short (length: " + text.trim().length() + ", minimum: 20)");
-						System.out.println("  - Text content: '" + text + "'");
+						log.error("  ✗ Groq response text is too short (length: " + text.trim().length() + ", minimum: 20)");
+						log.error("  - Text content: '" + text + "'");
 					}
 					return null;
 				}
-		} catch (HttpClientErrorException e) {
-			// Force flush to ensure error messages are visible
-			System.out.flush();
-			System.err.flush();
+		} catch (HttpClientErrorException e) {			
+			log.info("========================================");
+			log.info("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
+			log.info("========================================");
+			log.info("Status Code: " + e.getStatusCode());
+			log.info("Status Text: " + e.getStatusText());
+			log.info("Message: " + e.getMessage());
+			log.info("========================================");
 			
-			System.out.println("========================================");
-			System.out.println("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
-			System.out.println("========================================");
-			System.out.println("Status Code: " + e.getStatusCode());
-			System.out.println("Status Text: " + e.getStatusText());
-			System.out.println("Message: " + e.getMessage());
-			System.out.flush();
-			
-			System.err.println("========================================");
-			System.err.println("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
-			System.err.println("========================================");
-			System.err.println("Status Code: " + e.getStatusCode());
-			System.err.println("Status Text: " + e.getStatusText());
-			System.err.println("Message: " + e.getMessage());
-			System.err.flush();
+			log.error("========================================");
+			log.error("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
+			log.error("========================================");
+			log.error("Status Code: " + e.getStatusCode());
+			log.error("Status Text: " + e.getStatusText());
+			log.error("Message: " + e.getMessage());
+			log.error("========================================");
 			if (e.getResponseBodyAsString() != null) {
 				String responseBody = e.getResponseBodyAsString();
-				System.out.println("Response Body: " + responseBody);
-				System.err.println("Response Body: " + responseBody);
+				log.info("Response Body: " + responseBody);
+				log.error("Response Body: " + responseBody);
 				
 				// Check for common API key errors
 				if (responseBody.contains("API key not valid") || responseBody.contains("invalid API key") || 
 					responseBody.contains("Incorrect API key") || responseBody.contains("Invalid API key")) {
-					System.out.println("");
-					System.out.println("⚠️  API KEY ERROR DETECTED!");
-					System.out.println("The Groq API key appears to be invalid or not properly configured.");
-					System.out.println("Please check:");
-					System.out.println("1. The API key is correct in your .env file");
-					System.out.println("2. The Groq API key is valid (get one at https://console.groq.com/api-keys)");
-					System.out.println("3. The API key has the necessary permissions");
-					System.out.println("4. Generate a new API key if needed");
-					System.out.println("");
-					System.err.println("");
-					System.err.println("⚠️  API KEY ERROR DETECTED!");
-					System.err.println("The Groq API key appears to be invalid or not properly configured.");
-					System.err.println("Please check:");
-					System.err.println("1. The API key is correct in your .env file");
-					System.err.println("2. The Groq API key is valid (get one at https://console.groq.com/api-keys)");
-					System.err.println("3. The API key has the necessary permissions");
-					System.err.println("4. Generate a new API key if needed");
-					System.err.println("");
+					log.info("");
+					log.info("⚠️  API KEY ERROR DETECTED!");
+					log.info("The Groq API key appears to be invalid or not properly configured.");
+					log.info("Please check:");
+					log.info("1. The API key is correct in your .env file");
+					log.info("2. The Groq API key is valid (get one at https://console.groq.com/api-keys)");
+					log.info("3. The API key has the necessary permissions");
+					log.info("4. Generate a new API key if needed");
+					log.info("");
+					log.error("");
+					log.error("⚠️  API KEY ERROR DETECTED!");
+					log.error("The Groq API key appears to be invalid or not properly configured.");
+					log.error("Please check:");
+					log.error("1. The API key is correct in your .env file");
+					log.error("2. The Groq API key is valid (get one at https://console.groq.com/api-keys)");
+					log.error("3. The API key has the necessary permissions");
+					log.error("4. Generate a new API key if needed");
+					log.error("");
 				}
 			}
 			if (apiUrl != null) {
-				System.err.println("Request URL: " + apiUrl);
+				log.error("Request URL: " + apiUrl);
 			} else {
-				System.err.println("Request URL: (not set - error occurred before URL construction)");
+				log.error("Request URL: (not set - error occurred before URL construction)");
 			}
-			System.err.println("Full Stack Trace:");
+			log.error("Full Stack Trace:");
 			e.printStackTrace();
-			System.err.println("========================================");
+			log.error("========================================");
 		} catch (org.springframework.web.client.RestClientException e) {
 			// Catch RestClientException (parent of HttpClientErrorException)
-			System.out.println("========================================");
-			System.out.println("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
-			System.out.println("========================================");
-			System.out.println("Exception Type: " + e.getClass().getName());
-			System.out.println("Message: " + e.getMessage());
-			System.out.println("Full Stack Trace:");
+			log.info("========================================");
+			log.info("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
+			log.info("========================================");
+			log.info("Exception Type: " + e.getClass().getName());
+			log.info("Message: " + e.getMessage());
+			log.info("Full Stack Trace:");
 			e.printStackTrace();
-			System.out.println("========================================");
-			System.err.println("========================================");
-			System.err.println("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
-			System.err.println("========================================");
-			System.err.println("Exception Type: " + e.getClass().getName());
-			System.err.println("Message: " + e.getMessage());
-			System.err.println("Full Stack Trace:");
+			log.info("========================================");
+			log.error("========================================");
+			log.error("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
+			log.error("========================================");
+			log.error("Exception Type: " + e.getClass().getName());
+			log.error("Message: " + e.getMessage());
+			log.error("Full Stack Trace:");
 			e.printStackTrace();
-			System.err.println("========================================");
+			log.error("========================================");
 		} catch (Exception e) {
-			System.out.println("========================================");
-			System.out.println("✗ GENERAL EXCEPTION calling Groq API for '" + entityName + "'");
-			System.out.println("========================================");
-			System.out.println("Exception Type: " + e.getClass().getName());
-			System.out.println("Message: " + e.getMessage());
-			System.out.println("Full Stack Trace:");
+			log.info("========================================");
+			log.info("✗ GENERAL EXCEPTION calling Groq API for '" + entityName + "'");
+			log.info("========================================");
+			log.info("Exception Type: " + e.getClass().getName());
+			log.info("Message: " + e.getMessage());
+			log.info("Full Stack Trace:");
 			e.printStackTrace();
-			System.out.println("========================================");
-			System.err.println("========================================");
-			System.err.println("✗ GENERAL EXCEPTION calling Groq API for '" + entityName + "'");
-			System.err.println("========================================");
-			System.err.println("Exception Type: " + e.getClass().getName());
-			System.err.println("Message: " + e.getMessage());
-			System.err.println("Full Stack Trace:");
-			e.printStackTrace();
-			System.err.println("========================================");
+			log.info("========================================");
+		}
 		}
 		
-		System.err.println("========================================");
-		System.err.println("✗ Returning null - Groq description generation failed for: " + entityName);
-		System.err.println("========================================");
+		log.error("========================================");
+		log.error("✗ Returning null - Groq description generation failed for: " + entityName);
+		log.error("========================================");
 		return null;
 	}
 	
@@ -3652,52 +3690,52 @@ public class SoundWrappedService {
 	 * @return List of popular tracks from that artist
 	 */
 	private List<Map<String, Object>> getTracksFromArtist(String artistPermalink, int limit) {
-		System.out.println("========================================");
-		System.out.println("getTracksFromArtist() called with permalink: " + artistPermalink + ", limit: " + limit);
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("getTracksFromArtist() called with permalink: " + artistPermalink + ", limit: " + limit);
+		log.info("========================================");
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for artist tracks request.");
+				log.error("No access token available for artist tracks request.");
 				return new ArrayList<Map<String, Object>>();
 			}
-			System.out.println("Access token obtained (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
+			log.info("Access token obtained (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
 			
-			System.out.println("Fetching tracks from artist: " + artistPermalink);
+			log.info("Fetching tracks from artist: " + artistPermalink);
 			
 			if (artistPermalink == null || artistPermalink.isEmpty()) {
-				System.err.println("Artist permalink is null or empty, cannot fetch tracks");
+				log.error("Artist permalink is null or empty, cannot fetch tracks");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
 		// Try to get tracks from popular-tracks URL first
-		System.out.println("Attempting to fetch tracks from popular-tracks URL...");
+		log.info("Attempting to fetch tracks from popular-tracks URL...");
 		List<Map<String, Object>> popularTracks = getTracksFromPopularTracksUrl(artistPermalink, limit);
 		
 		if (popularTracks != null && !popularTracks.isEmpty()) {
-			System.out.println("Successfully fetched " + popularTracks.size() + " tracks from popular-tracks URL");
+			log.info("Successfully fetched " + popularTracks.size() + " tracks from popular-tracks URL");
 			return popularTracks;
 		}
 		
 		// If popular-tracks URL fails, use fallback but sort by popularity
-		System.out.println("Popular-tracks URL failed, using fallback method...");
+		log.info("Popular-tracks URL failed, using fallback method...");
 		return getTracksFromArtistFallback(artistPermalink, limit, accessToken);
 			
 		} catch (Exception e) {
-			System.err.println("========================================");
-			System.err.println("EXCEPTION in getTracksFromArtist for: " + artistPermalink);
-			System.err.println("Error: " + e.getMessage());
-			System.err.println("Exception type: " + e.getClass().getName());
-			System.err.println("========================================");
+			log.error("========================================");
+			log.error("EXCEPTION in getTracksFromArtist for: " + artistPermalink);
+			log.error("Error: " + e.getMessage());
+			log.error("Exception type: " + e.getClass().getName());
+			log.error("========================================");
 			e.printStackTrace();
-			System.err.println("Attempting fallback method after exception...");
+			log.error("Attempting fallback method after exception...");
 			try {
 				String accessToken = getAccessTokenForRequest();
 				if (accessToken != null) {
 					return getTracksFromArtistFallback(artistPermalink, limit, accessToken);
 				}
 			} catch (Exception e2) {
-				System.err.println("Fallback also failed: " + e2.getMessage());
+				log.error("Fallback also failed: " + e2.getMessage());
 				e2.printStackTrace();
 			}
 			return new ArrayList<Map<String, Object>>();
@@ -3709,20 +3747,20 @@ public class SoundWrappedService {
 	 * Format: soundcloud.com/{permalink}/popular-tracks
 	 */
 	private List<Map<String, Object>> getTracksFromPopularTracksUrl(String artistPermalink, int limit) {
-		System.out.println("========================================");
-		System.out.println("getTracksFromPopularTracksUrl() called for permalink: " + artistPermalink + ", limit: " + limit);
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("getTracksFromPopularTracksUrl() called for permalink: " + artistPermalink + ", limit: " + limit);
+		log.info("========================================");
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for popular-tracks URL request.");
+				log.error("No access token available for popular-tracks URL request.");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
 			// Construct the popular-tracks URL
 			String popularTracksUrl = "https://soundcloud.com/" + artistPermalink + "/popular-tracks";
 			String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(popularTracksUrl, "UTF-8");
-			System.out.println("Resolving popular-tracks URL: " + popularTracksUrl);
+			log.info("Resolving popular-tracks URL: " + popularTracksUrl);
 			
 			HttpHeaders resolveHeaders = new HttpHeaders();
 			resolveHeaders.setBearerAuth(accessToken);
@@ -3739,25 +3777,25 @@ public class SoundWrappedService {
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
 			} catch (org.springframework.web.client.HttpClientErrorException e) {
-				System.err.println("HTTP error resolving popular-tracks URL: " + e.getStatusCode() + " - " + e.getMessage());
-				System.err.println("Response body: " + e.getResponseBodyAsString());
+				log.error("HTTP error resolving popular-tracks URL: " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("Response body: " + e.getResponseBodyAsString());
 				return new ArrayList<Map<String, Object>>();
 			} catch (Exception e) {
-				System.err.println("Exception resolving popular-tracks URL: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+				log.error("Exception resolving popular-tracks URL: " + e.getClass().getSimpleName() + " - " + e.getMessage());
 				e.printStackTrace();
 				return new ArrayList<Map<String, Object>>();
 			}
 			
-			System.out.println("Resolve response status: " + resolveResponse.getStatusCode());
+			log.info("Resolve response status: " + resolveResponse.getStatusCode());
 			
 			if (resolveResponse.getStatusCode().is2xxSuccessful()) {
 				Map<String, Object> resolved = resolveResponse.getBody();
 				if (resolved == null) {
-					System.err.println("Resolved popular-tracks response body is null");
+					log.error("Resolved popular-tracks response body is null");
 					return new ArrayList<Map<String, Object>>();
 				}
 				Object kind = resolved.get("kind");
-				System.out.println("Resolved kind: " + kind);
+				log.info("Resolved kind: " + kind);
 				
 				// If it resolves to a playlist, get tracks from the playlist
 				if ("playlist".equals(kind) || "set".equals(kind)) {
@@ -3765,16 +3803,16 @@ public class SoundWrappedService {
 					@SuppressWarnings("unchecked")
 					List<Map<String, Object>> directTracks = (List<Map<String, Object>>) resolved.get("tracks");
 					if (directTracks != null && !directTracks.isEmpty()) {
-						System.out.println("Found " + directTracks.size() + " tracks directly in resolved playlist");
+						log.info("Found " + directTracks.size() + " tracks directly in resolved playlist");
 						return directTracks.stream().limit(limit).collect(java.util.stream.Collectors.toList());
 					}
 					
 					// If not, try to get tracks from the playlist ID
 					Object playlistId = resolved.get("id");
-					System.out.println("Resolved playlist ID: " + playlistId);
+					log.info("Resolved playlist ID: " + playlistId);
 					if (playlistId != null) {
 						String tracksUrl = soundCloudApiBaseUrl + "/playlists/" + playlistId + "/tracks?limit=" + limit + "&linked_partitioning=true";
-						System.out.println("Fetching tracks from playlist URL: " + tracksUrl);
+						log.info("Fetching tracks from playlist URL: " + tracksUrl);
 						
 						HttpHeaders headers = new HttpHeaders();
 						headers.setBearerAuth(accessToken);
@@ -3790,38 +3828,38 @@ public class SoundWrappedService {
 							new ParameterizedTypeReference<Map<String, Object>>(){}
 						);
 						
-						System.out.println("Tracks API response status: " + response.getStatusCode());
+						log.info("Tracks API response status: " + response.getStatusCode());
 						
 						if (response.getStatusCode().is2xxSuccessful()) {
 							Map<String, Object> responseBody = response.getBody();
 							if (responseBody == null) {
-								System.err.println("Tracks response body is null for playlist URL: " + tracksUrl);
+								log.error("Tracks response body is null for playlist URL: " + tracksUrl);
 								return new ArrayList<Map<String, Object>>();
 							}
-							System.out.println("Tracks response body keys: " + responseBody.keySet());
+							log.info("Tracks response body keys: " + responseBody.keySet());
 							@SuppressWarnings("unchecked")
 							List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
 							
 							if (tracks != null && !tracks.isEmpty()) {
-								System.out.println("Found " + tracks.size() + " popular tracks from playlist");
+								log.info("Found " + tracks.size() + " popular tracks from playlist");
 								return tracks.stream().limit(limit).collect(java.util.stream.Collectors.toList());
 							}
 						}
 					}
 				} else {
-					System.err.println("Resolved kind is not 'playlist' or 'set' for popular-tracks URL, kind: " + kind);
+					log.error("Resolved kind is not 'playlist' or 'set' for popular-tracks URL, kind: " + kind);
 				}
 			} else {
-				System.err.println("Failed to resolve popular-tracks URL - status: " + resolveResponse.getStatusCode());
+				log.error("Failed to resolve popular-tracks URL - status: " + resolveResponse.getStatusCode());
 			}
 			
 			return new ArrayList<Map<String, Object>>();
 			
 		} catch (Exception e) {
-			System.err.println("========================================");
-			System.err.println("EXCEPTION in getTracksFromPopularTracksUrl for permalink: " + artistPermalink);
-			System.err.println("Error: " + e.getMessage());
-			System.err.println("========================================");
+			log.error("========================================");
+			log.error("EXCEPTION in getTracksFromPopularTracksUrl for permalink: " + artistPermalink);
+			log.error("Error: " + e.getMessage());
+			log.error("========================================");
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
 		}
@@ -3831,13 +3869,13 @@ public class SoundWrappedService {
 	 * Gets tracks from an artist using their user ID directly (more reliable than resolving permalink).
 	 */
 	private List<Map<String, Object>> getTracksFromArtistByUserId(String userId, int limit) {
-		System.out.println("========================================");
-		System.out.println("getTracksFromArtistByUserId() called for user ID: " + userId + ", limit: " + limit);
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("getTracksFromArtistByUserId() called for user ID: " + userId + ", limit: " + limit);
+		log.info("========================================");
 		try {
 			String accessToken = getAccessTokenForRequest();
 			if (accessToken == null) {
-				System.err.println("No access token available for artist tracks request.");
+				log.error("No access token available for artist tracks request.");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
@@ -3845,8 +3883,8 @@ public class SoundWrappedService {
 			// SoundCloud returns tracks in chronological order, so we need to fetch many and sort by popularity
 			int fetchLimit = Math.max(limit * 20, 200); // Fetch at least 200 tracks to get popular ones
 			String tracksUrl = soundCloudApiBaseUrl + "/users/" + userId + "/tracks?limit=" + fetchLimit + "&linked_partitioning=true";
-			System.out.println("Fetching tracks from URL: " + tracksUrl);
-			System.out.println("Fetching " + fetchLimit + " tracks to find the most popular ones");
+			log.info("Fetching tracks from URL: " + tracksUrl);
+			log.info("Fetching " + fetchLimit + " tracks to find the most popular ones");
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setBearerAuth(accessToken);
@@ -3863,20 +3901,20 @@ public class SoundWrappedService {
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
 				
-				System.out.println("Tracks API response status: " + response.getStatusCode());
+				log.info("Tracks API response status: " + response.getStatusCode());
 				
 				if (response.getStatusCode().is2xxSuccessful()) {
 					Map<String, Object> responseBody = response.getBody();
 					if (responseBody == null) {
-						System.err.println("Tracks response body is null for user ID: " + userId);
+						log.error("Tracks response body is null for user ID: " + userId);
 						return new ArrayList<Map<String, Object>>();
 					}
-					System.out.println("Response body keys: " + responseBody.keySet());
+					log.info("Response body keys: " + responseBody.keySet());
 					@SuppressWarnings("unchecked")
 					List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
 					
 					if (tracks != null && !tracks.isEmpty()) {
-						System.out.println("Found " + tracks.size() + " tracks, sorting by popularity (playback_count)...");
+						log.info("Found " + tracks.size() + " tracks, sorting by popularity (playback_count)...");
 						// Sort by playback_count (descending) to get the most popular tracks
 						// This ensures we get the artist's actual popular tracks, not just recent ones
 						List<Map<String, Object>> sortedTracks = tracks.stream()
@@ -3888,33 +3926,33 @@ public class SoundWrappedService {
 							.limit(limit)
 							.collect(java.util.stream.Collectors.toList());
 						
-						System.out.println("SUCCESS - Returning " + sortedTracks.size() + " popular tracks (sorted by playback_count) for user ID: " + userId);
+						log.info("SUCCESS - Returning " + sortedTracks.size() + " popular tracks (sorted by playback_count) for user ID: " + userId);
 						if (!sortedTracks.isEmpty()) {
 							long topPlayCount = ((Number) sortedTracks.get(0).getOrDefault("playback_count", 0)).longValue();
-							System.out.println("Top track playback_count: " + topPlayCount);
+							log.info("Top track playback_count: " + topPlayCount);
 						}
 						return sortedTracks;
 					} else {
-						System.err.println("No tracks found in collection for user ID: " + userId);
+						log.error("No tracks found in collection for user ID: " + userId);
 					}
 				} else {
-					System.err.println("Failed to fetch tracks - status: " + response.getStatusCode());
+					log.error("Failed to fetch tracks - status: " + response.getStatusCode());
 				}
 			} catch (org.springframework.web.client.HttpClientErrorException e) {
-				System.err.println("HTTP error fetching tracks: " + e.getStatusCode() + " - " + e.getMessage());
-				System.err.println("Response body: " + e.getResponseBodyAsString());
+				log.error("HTTP error fetching tracks: " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("Response body: " + e.getResponseBodyAsString());
 			} catch (Exception e) {
-				System.err.println("Exception fetching tracks: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+				log.error("Exception fetching tracks: " + e.getClass().getSimpleName() + " - " + e.getMessage());
 				e.printStackTrace();
 			}
 			
 			return new ArrayList<Map<String, Object>>();
 			
 		} catch (Exception e) {
-			System.err.println("========================================");
-			System.err.println("EXCEPTION in getTracksFromArtistByUserId for user ID: " + userId);
-			System.err.println("Error: " + e.getMessage());
-			System.err.println("========================================");
+			log.error("========================================");
+			log.error("EXCEPTION in getTracksFromArtistByUserId for user ID: " + userId);
+			log.error("Error: " + e.getMessage());
+			log.error("========================================");
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
 		}
@@ -3924,21 +3962,21 @@ public class SoundWrappedService {
 	 * Fallback method to get tracks from artist by resolving their profile and fetching tracks.
 	 */
 	private List<Map<String, Object>> getTracksFromArtistFallback(String artistPermalink, int limit, String accessToken) {
-		System.out.println("========================================");
-		System.out.println("getTracksFromArtistFallback() called for: " + artistPermalink);
-		System.out.println("========================================");
+		log.info("========================================");
+		log.info("getTracksFromArtistFallback() called for: " + artistPermalink);
+		log.info("========================================");
 		try {
 			if (accessToken == null) {
-				System.err.println("Fallback: No access token available");
+				log.error("Fallback: No access token available");
 				return new ArrayList<Map<String, Object>>();
 			}
 			
-			System.out.println("Trying fallback method for artist: " + artistPermalink);
+			log.info("Trying fallback method for artist: " + artistPermalink);
 			
 			// Resolve the artist's profile URL to get their user ID
 			String artistUrl = "https://soundcloud.com/" + artistPermalink;
 			String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(artistUrl, "UTF-8");
-			System.out.println("Fallback: Resolving artist profile URL: " + artistUrl);
+			log.info("Fallback: Resolving artist profile URL: " + artistUrl);
 			
 			HttpHeaders resolveHeaders = new HttpHeaders();
 			resolveHeaders.setBearerAuth(accessToken);
@@ -3955,29 +3993,29 @@ public class SoundWrappedService {
 					new ParameterizedTypeReference<Map<String, Object>>(){}
 				);
 			} catch (org.springframework.web.client.HttpClientErrorException e) {
-				System.err.println("Fallback: HTTP error resolving artist profile: " + e.getStatusCode() + " - " + e.getMessage());
-				System.err.println("Fallback: Response body: " + e.getResponseBodyAsString());
+				log.error("Fallback: HTTP error resolving artist profile: " + e.getStatusCode() + " - " + e.getMessage());
+				log.error("Fallback: Response body: " + e.getResponseBodyAsString());
 				return new ArrayList<Map<String, Object>>();
 			} catch (Exception e) {
-				System.err.println("Fallback: Exception resolving artist profile: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+				log.error("Fallback: Exception resolving artist profile: " + e.getClass().getSimpleName() + " - " + e.getMessage());
 				e.printStackTrace();
 				return new ArrayList<Map<String, Object>>();
 			}
 			
-			System.out.println("Fallback: Resolve response status: " + resolveResponse.getStatusCode());
+			log.info("Fallback: Resolve response status: " + resolveResponse.getStatusCode());
 			
 			if (resolveResponse.getStatusCode().is2xxSuccessful()) {
 				Map<String, Object> resolved = resolveResponse.getBody();
 				if (resolved == null) {
-					System.err.println("Fallback: Resolved artist profile response body is null");
+					log.error("Fallback: Resolved artist profile response body is null");
 					return new ArrayList<Map<String, Object>>();
 				}
 				Object kind = resolved.get("kind");
-				System.out.println("Fallback: Resolved kind: " + kind);
+				log.info("Fallback: Resolved kind: " + kind);
 				
 				if ("user".equals(kind)) {
 					Object userId = resolved.get("id");
-					System.out.println("Fallback: Resolved user ID: " + userId);
+					log.info("Fallback: Resolved user ID: " + userId);
 					if (userId != null) {
 						// Try multiple approaches to get tracks
 						
@@ -3986,8 +4024,8 @@ public class SoundWrappedService {
 						// SoundCloud returns tracks in chronological order (newest first), so we need to fetch many and sort by popularity
 						int fetchLimit = Math.max(limit * 20, 200); // Fetch at least 200 tracks to get popular ones
 						String tracksUrl = soundCloudApiBaseUrl + "/users/" + userId + "/tracks?limit=" + fetchLimit + "&linked_partitioning=true";
-						System.out.println("Fallback: Attempting Approach 1 - Fetching tracks from URL: " + tracksUrl);
-						System.out.println("Fallback: Fetching " + fetchLimit + " tracks to find the most popular ones (not just recent)");
+						log.info("Fallback: Attempting Approach 1 - Fetching tracks from URL: " + tracksUrl);
+						log.info("Fallback: Fetching " + fetchLimit + " tracks to find the most popular ones (not just recent)");
 						
 						HttpHeaders headers = new HttpHeaders();
 						headers.setBearerAuth(accessToken);
@@ -4004,20 +4042,20 @@ public class SoundWrappedService {
 								new ParameterizedTypeReference<Map<String, Object>>(){}
 							);
 							
-							System.out.println("Fallback: Approach 1 - Tracks API response status: " + response.getStatusCode());
+							log.info("Fallback: Approach 1 - Tracks API response status: " + response.getStatusCode());
 							
 							if (response.getStatusCode().is2xxSuccessful()) {
 								Map<String, Object> responseBody = response.getBody();
 								if (responseBody == null) {
-									System.err.println("Fallback: Tracks response body is null for artist: " + artistPermalink);
+									log.error("Fallback: Tracks response body is null for artist: " + artistPermalink);
 									return new ArrayList<Map<String, Object>>();
 								}
-								System.out.println("Fallback: Approach 1 - Response body keys: " + responseBody.keySet());
+								log.info("Fallback: Approach 1 - Response body keys: " + responseBody.keySet());
 								@SuppressWarnings("unchecked")
 								List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
 								
 								if (tracks != null && !tracks.isEmpty()) {
-									System.out.println("Fallback: Approach 1 - Found " + tracks.size() + " tracks, sorting by popularity (playback_count)...");
+									log.info("Fallback: Approach 1 - Found " + tracks.size() + " tracks, sorting by popularity (playback_count)...");
 									// Sort by playback_count (descending) to get the most popular tracks
 									// This ensures we get the artist's actual popular tracks, not just recent ones
 									List<Map<String, Object>> sortedTracks = tracks.stream()
@@ -4029,28 +4067,28 @@ public class SoundWrappedService {
 										.limit(limit)
 										.collect(java.util.stream.Collectors.toList());
 									
-									System.out.println("Fallback: Approach 1 - SUCCESS - Returning " + sortedTracks.size() + " popular tracks (sorted by playback_count) for artist: " + artistPermalink);
+									log.info("Fallback: Approach 1 - SUCCESS - Returning " + sortedTracks.size() + " popular tracks (sorted by playback_count) for artist: " + artistPermalink);
 									if (!sortedTracks.isEmpty()) {
 										long topPlayCount = ((Number) sortedTracks.get(0).getOrDefault("playback_count", 0)).longValue();
-										System.out.println("Fallback: Top track playback_count: " + topPlayCount);
+										log.info("Fallback: Top track playback_count: " + topPlayCount);
 									}
 									return sortedTracks;
 								}
 							}
 						} catch (org.springframework.web.client.HttpClientErrorException e) {
-							System.err.println("Fallback: Approach 1 - HTTP error fetching tracks: " + e.getStatusCode() + " - " + e.getMessage());
-							System.err.println("Fallback: Approach 1 - Response body: " + e.getResponseBodyAsString());
+							log.error("Fallback: Approach 1 - HTTP error fetching tracks: " + e.getStatusCode() + " - " + e.getMessage());
+							log.error("Fallback: Approach 1 - Response body: " + e.getResponseBodyAsString());
 							// Continue to Approach 2
 						} catch (Exception e) {
-							System.err.println("Fallback: Approach 1 - Exception fetching tracks: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+							log.error("Fallback: Approach 1 - Exception fetching tracks: " + e.getClass().getSimpleName() + " - " + e.getMessage());
 							// Continue to Approach 2
 						}
 						
 						// Approach 2: Use search API to find tracks by the artist's username
-						System.out.println("Fallback: Attempting Approach 2 - Using search API for artist: " + artistPermalink);
+						log.info("Fallback: Attempting Approach 2 - Using search API for artist: " + artistPermalink);
 						try {
 							String searchUrl = soundCloudApiBaseUrl + "/tracks?q=" + java.net.URLEncoder.encode(artistPermalink, "UTF-8") + "&limit=" + (limit * 5) + "&linked_partitioning=true";
-							System.out.println("Fallback: Approach 2 - Search URL: " + searchUrl);
+							log.info("Fallback: Approach 2 - Search URL: " + searchUrl);
 							
 							ResponseEntity<Map<String, Object>> searchResponse = restTemplate.exchange(
 								searchUrl,
@@ -4059,15 +4097,15 @@ public class SoundWrappedService {
 								new ParameterizedTypeReference<Map<String, Object>>(){}
 							);
 							
-							System.out.println("Fallback: Approach 2 - Search response status: " + searchResponse.getStatusCode());
+							log.info("Fallback: Approach 2 - Search response status: " + searchResponse.getStatusCode());
 							
 							if (searchResponse.getStatusCode().is2xxSuccessful()) {
 								Map<String, Object> searchBody = searchResponse.getBody();
 								if (searchBody == null) {
-									System.err.println("Fallback: Search response body is null for artist: " + artistPermalink);
+									log.error("Fallback: Search response body is null for artist: " + artistPermalink);
 									return new ArrayList<Map<String, Object>>();
 								}
-								System.out.println("Fallback: Approach 2 - Search response body keys: " + searchBody.keySet());
+								log.info("Fallback: Approach 2 - Search response body keys: " + searchBody.keySet());
 								@SuppressWarnings("unchecked")
 								List<Map<String, Object>> searchTracks = (List<Map<String, Object>>) searchBody.get("collection");
 								
@@ -4087,7 +4125,7 @@ public class SoundWrappedService {
 									}
 									
 									if (!artistTracks.isEmpty()) {
-										System.out.println("Fallback: Approach 2 - Found " + artistTracks.size() + " tracks by artist, sorting by popularity...");
+										log.info("Fallback: Approach 2 - Found " + artistTracks.size() + " tracks by artist, sorting by popularity...");
 										// Sort by playback_count (descending) and limit
 										List<Map<String, Object>> sortedTracks = artistTracks.stream()
 											.sorted((a, b) -> Long.compare(
@@ -4096,34 +4134,34 @@ public class SoundWrappedService {
 											.limit(limit)
 											.collect(java.util.stream.Collectors.toList());
 										
-										System.out.println("Fallback: Approach 2 - SUCCESS - Returning " + sortedTracks.size() + " tracks for artist: " + artistPermalink);
+										log.info("Fallback: Approach 2 - SUCCESS - Returning " + sortedTracks.size() + " tracks for artist: " + artistPermalink);
 										return sortedTracks;
 									}
 								}
 							}
 						} catch (Exception e) {
-							System.err.println("Fallback: Approach 2 - Exception: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+							log.error("Fallback: Approach 2 - Exception: " + e.getClass().getSimpleName() + " - " + e.getMessage());
 							e.printStackTrace();
 						}
 						
-						System.err.println("Fallback: Both approaches failed - No tracks found for artist: " + artistPermalink);
+						log.error("Fallback: Both approaches failed - No tracks found for artist: " + artistPermalink);
 					} else {
-						System.err.println("Fallback: User ID is null for artist: " + artistPermalink);
+						log.error("Fallback: User ID is null for artist: " + artistPermalink);
 					}
 				} else {
-					System.err.println("Fallback: Resolved kind is not 'user' for artist: " + artistPermalink + ", kind: " + kind);
+					log.error("Fallback: Resolved kind is not 'user' for artist: " + artistPermalink + ", kind: " + kind);
 				}
 			} else {
-				System.err.println("Fallback: Failed to resolve artist profile - status: " + resolveResponse.getStatusCode());
+				log.error("Fallback: Failed to resolve artist profile - status: " + resolveResponse.getStatusCode());
 			}
 		} catch (Exception e) {
-			System.err.println("========================================");
-			System.err.println("EXCEPTION in getTracksFromArtistFallback for: " + artistPermalink);
-			System.err.println("Error: " + e.getMessage());
-			System.err.println("========================================");
+			log.error("========================================");
+			log.error("EXCEPTION in getTracksFromArtistFallback for: " + artistPermalink);
+			log.error("Error: " + e.getMessage());
+			log.error("========================================");
 			e.printStackTrace();
 		}
-		System.err.println("Fallback: Returning empty list for artist: " + artistPermalink);
+		log.error("Fallback: Returning empty list for artist: " + artistPermalink);
 		return new ArrayList<Map<String, Object>>();
 	}
 
@@ -4136,9 +4174,9 @@ public class SoundWrappedService {
 	public String getFeaturedGenre() {
 		try {
 			List<Map<String, Object>> popularTracks = getPopularTracks(30);
-			System.out.println("getFeaturedGenre: Retrieved " + popularTracks.size() + " popular tracks");
+			log.info("getFeaturedGenre: Retrieved " + popularTracks.size() + " popular tracks");
 			if (popularTracks.isEmpty()) {
-				System.err.println("getFeaturedGenre: No popular tracks available");
+				log.error("getFeaturedGenre: No popular tracks available");
 				return "";
 			}
 			
@@ -4182,7 +4220,7 @@ public class SoundWrappedService {
 				.map(Map.Entry::getKey)
 				.orElse("");
 		} catch (Exception e) {
-			System.err.println("Error fetching featured genre: " + e.getMessage());
+			log.error("Error fetching featured genre: " + e.getMessage());
 			e.printStackTrace();
 			return "";
 		}
@@ -4206,7 +4244,7 @@ public class SoundWrappedService {
 		try {
 			profile = getUserProfile();
 		} catch (Exception e) {
-			System.out.println("Failed to fetch profile in wrapped summary: " + e.getMessage());
+			log.error("Failed to fetch profile in wrapped summary: " + e.getMessage());
 			// Use empty profile with defaults
 			profile.put("username", "Unknown");
 			profile.put("followers_count", 0);
@@ -4225,7 +4263,7 @@ public class SoundWrappedService {
 			try {
 				return getUserLikes();
 			} catch (Exception e) {
-				System.out.println("Failed to fetch likes: " + e.getMessage());
+				log.error("Failed to fetch likes: " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
 			}
 		});
@@ -4234,7 +4272,7 @@ public class SoundWrappedService {
 			try {
 				return getUserTracks();
 			} catch (Exception e) {
-				System.out.println("Failed to fetch tracks: " + e.getMessage());
+				log.error("Failed to fetch tracks: " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
 			}
 		});
@@ -4243,7 +4281,7 @@ public class SoundWrappedService {
 			try {
 				return getUserPlaylists();
 			} catch (Exception e) {
-				System.out.println("Failed to fetch playlists: " + e.getMessage());
+				log.error("Failed to fetch playlists: " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
 			}
 		});
@@ -4252,7 +4290,7 @@ public class SoundWrappedService {
 			try {
 				return getUserFollowers();
 			} catch (Exception e) {
-				System.out.println("Failed to fetch followers: " + e.getMessage());
+				log.error("Failed to fetch followers: " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
 			}
 		});
@@ -4539,7 +4577,7 @@ public class SoundWrappedService {
 				return poetry.trim();
 			}
 		} catch (Exception e) {
-			System.out.println("Error generating year in review poetry: " + e.getMessage());
+			log.error("Error generating year in review poetry: " + e.getMessage());
 		}
 
 		// Fallback poem
@@ -4615,7 +4653,7 @@ public class SoundWrappedService {
 				}
 			}
 		} catch (Exception e) {
-			System.out.println("Error calling Groq API for poetry: " + e.getMessage());
+			log.error("Error calling Groq API for poetry: " + e.getMessage());
 		}
 
 		return null;
@@ -4746,7 +4784,7 @@ public class SoundWrappedService {
 			result.put("visionaryTracks", visionaryTracks);
 			result.put("earlyAdopterTracks", earlyAdopterTracks);
 		} catch (Exception e) {
-			System.out.println("Error calculating trendsetter score: " + e.getMessage());
+			log.error("Error calculating trendsetter score: " + e.getMessage());
 			result.put("score", 0);
 			result.put("badge", "Listener");
 			result.put("description", "Keep exploring to discover your trendsetter potential!");
@@ -4854,7 +4892,7 @@ public class SoundWrappedService {
 			result.put("badge", badge);
 			result.put("description", description);
 		} catch (Exception e) {
-			System.out.println("Error calculating repost king score: " + e.getMessage());
+			log.error("Error calculating repost king score: " + e.getMessage());
 			result.put("repostedTracks", 0);
 			result.put("trendingTracks", 0);
 			result.put("percentage", 0.0);
@@ -4918,7 +4956,7 @@ public class SoundWrappedService {
 				return archetype.trim();
 			}
 		} catch (Exception e) {
-			System.out.println("Error generating sonic archetype: " + e.getMessage());
+			log.error("Error generating sonic archetype: " + e.getMessage());
 		}
 
 		// Fallback persona
@@ -5029,7 +5067,7 @@ public class SoundWrappedService {
 				return musicAge.trim();
 			}
 		} catch (Exception e) {
-			System.out.println("Error generating music age: " + e.getMessage());
+			log.error("Error generating music age: " + e.getMessage());
 		}
 
 		// Fallback persona
@@ -5124,7 +5162,7 @@ public class SoundWrappedService {
 					entry.put("playCount", track.getOrDefault("playback_count", 0));
 			rankedTracks.add(entry);
 				} catch (Exception e) {
-					System.out.println("Error processing track: " + e.getMessage());
+					log.error("Error processing track: " + e.getMessage());
 					// Skip this track and continue
 				}
 		}
@@ -5248,7 +5286,7 @@ public class SoundWrappedService {
 
 		return wrapped;
 		} catch (Exception e) {
-			System.out.println("Error in formattedWrappedSummary: " + e.getMessage());
+			log.error("Error in formattedWrappedSummary: " + e.getMessage());
 			// Return minimal wrapped data on error
 			Map<String, Object> minimalWrapped = new LinkedHashMap<String, Object>();
 			Map<String, Object> minimalProfile = new LinkedHashMap<String, Object>();

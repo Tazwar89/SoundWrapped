@@ -17,6 +17,7 @@ interface AuthContextType {
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
+  needsReAuth: boolean
   login: (platform: 'soundcloud') => Promise<void>
   logout: () => void
   refreshUserData: () => Promise<void>
@@ -40,6 +41,7 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [needsReAuth, setNeedsReAuth] = useState(false)
 
   const isAuthenticated = !!user
 
@@ -47,16 +49,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setIsLoading(true)
 
-      // Real SoundCloud OAuth flow
-      const clientId = 'REDACTED' //TODO: Move to backend .env and proxy through backend for better security
-      const redirectUri = encodeURIComponent((import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080') + '/callback')
-      const scope = '' // Empty scope as required by SoundCloud
-      const responseType = 'code'
-      const authUrl = `https://api.soundcloud.com/connect?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=${responseType}&scope=${scope}`
-
+      // Fetch OAuth URL from backend — client ID never touches the frontend
+      const response = await api.get('/auth/soundcloud/url')
       // Redirect to SoundCloud OAuth
-      window.location.href = authUrl
-
+      window.location.href = response.data.authUrl
     }
 
     catch (error) {
@@ -91,13 +87,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       setUser(userData)
+      setNeedsReAuth(false)
       localStorage.setItem('user', JSON.stringify(userData))
-
     }
 
     catch (error) {
       console.error('Failed to refresh user data:', error)
-      // Don't show error toast for this as it might be called frequently
+      /*
+      Don't set needsReAuth here — this is called proactively
+      and may fail for valid reasons (e.g. network issues).
+      We'll check auth status more thoroughly in the main auth
+      check on app load.
+      */
+     setNeedsReAuth(true)
     }
   }
 
@@ -108,13 +110,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const savedUser = localStorage.getItem('user')
 
         if (savedUser) {
-          const userData = JSON.parse(savedUser)
-          setUser(userData)
+          setUser(JSON.parse(savedUser))
         }
 
         else
           // Only refresh user data if no saved user exists
           await refreshUserData()
+
+          if (!user)
+            setNeedsReAuth(true)
       }
 
       catch (error) {
@@ -123,6 +127,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         localStorage.removeItem('user')
         localStorage.removeItem('accessToken')
         setUser(null)
+        setNeedsReAuth(true)
       }
 
       finally {
@@ -139,7 +144,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated,
     login,
     logout,
-    refreshUserData
+    refreshUserData,
+    needsReAuth
   }
 
   return (

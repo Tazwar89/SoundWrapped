@@ -184,13 +184,13 @@ public class SoundWrappedController {
 				System.err.println("Controller: WARNING - Featured artist has no tracks! Result keys: " + result.keySet());
 				System.err.println("Controller: Attempting to manually fetch tracks...");
 				// Try to manually fetch tracks if they're missing
-				String artistPermalink = (String) result.getOrDefault("permalink", result.get("username"));
+				//String artistPermalink = (String) result.getOrDefault("permalink", result.get("username"));
 
-				if (artistPermalink != null && !artistPermalink.toString().isEmpty()) {
+				/*if (artistPermalink != null && !artistPermalink.toString().isEmpty()) {
 					System.out.println("Controller: Manually fetching tracks for: " + artistPermalink);
 					// We can't call private methods from controller, so we'll just log
 					System.err.println("Controller: Cannot manually fetch - tracks should have been included by service");
-				}
+				}*/
 			}
 
 			else
@@ -516,6 +516,9 @@ public class SoundWrappedController {
 	// Debug endpoint to test SoundCloud API connection
 	@GetMapping("/debug/test-api")
 	public Map<String, Object> testSoundCloudAPI() {
+		if (!isDebugEnabled())
+			return Map.of("error", "Debug endpoints are disabled in this environment.");
+
 		try {
 			// Test basic API call - use reflection to get clientId since it's private
 			java.lang.reflect.Field clientIdField = soundWrappedService.getClass().getDeclaredField("clientId");
@@ -561,6 +564,9 @@ public class SoundWrappedController {
 	// Debug endpoint to check token status
 	@GetMapping("/debug/tokens")
 	public Map<String, Object> getTokenStatus() {
+		if (!isDebugEnabled())
+			return Map.of("error", "Debug endpoints are disabled in this environment.");
+
 		Map<String, Object> status = new HashMap<String, Object>();
 		status.put("hasAccessToken", soundWrappedService.getTokenStore().getAccessToken() != null);
 		status.put("hasRefreshToken", soundWrappedService.getTokenStore().getRefreshToken() != null);
@@ -620,6 +626,9 @@ public class SoundWrappedController {
 	// Test OAuth URL generation
 	@GetMapping("/debug/oauth-url")
 	public Map<String, Object> getOAuthUrl() {
+		if (!isDebugEnabled())
+			return Map.of("error", "Debug endpoints are disabled in this environment.");
+
 		Map<String, Object> result = new HashMap<String, Object>();
 		String clientId = System.getenv().getOrDefault("SOUNDCLOUD_CLIENT_ID", "");
 		String redirectUri = System.getenv().getOrDefault("REDIRECT_URI", "http://localhost:8080/callback");
@@ -632,5 +641,23 @@ public class SoundWrappedController {
 		result.put("redirectUri", redirectUri);
 
 		return result;
+	}
+
+	@GetMapping("/auth-url")
+	public Map<String, Object> getAuthUrl() {
+    	Map<String, Object> result = new HashMap<String, Object>();
+		String clientId = System.getenv().getOrDefault("SOUNDCLOUD_CLIENT_ID", "");
+    	String redirectUri = System.getenv().getOrDefault("REDIRECT_URI", "http://localhost:8080/callback");
+    	String authUrl = String.format(
+        	"https://api.soundcloud.com/connect?client_id=%s&redirect_uri=%s&response_type=code&scope=",
+        	clientId, java.net.URLEncoder.encode(redirectUri, java.nio.charset.StandardCharsets.UTF_8)
+    	);
+    	result.put("authUrl", authUrl);
+
+		return result;
+	}
+
+	private boolean isDebugEnabled() {
+    	return "true".equalsIgnoreCase(System.getenv("DEBUG_ENDPOINTS_ENABLED"));
 	}
 }

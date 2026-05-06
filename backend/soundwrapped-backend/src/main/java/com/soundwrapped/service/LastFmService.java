@@ -3,9 +3,12 @@ package com.soundwrapped.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.security.MessageDigest;
 import java.util.*;
@@ -23,6 +26,7 @@ import java.util.*;
  */
 @Service
 public class LastFmService {
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
 
     private final RestTemplate restTemplate;
 
@@ -223,7 +227,7 @@ public class LastFmService {
             );
             return resp.getStatusCode().is2xxSuccessful() ? resp.getBody() : null;
         } catch (Exception e) {
-            System.err.println("[LastFmService] API call failed: " + e.getMessage());
+            log.error("[LastFmService] API call failed: " + e.getMessage(), e);
             return null;
         }
     }

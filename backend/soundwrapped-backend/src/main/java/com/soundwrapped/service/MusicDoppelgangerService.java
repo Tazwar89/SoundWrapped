@@ -1,6 +1,9 @@
 package com.soundwrapped.service;
 
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -14,6 +17,7 @@ import java.util.stream.Collectors;
  */
 @Service
 public class MusicDoppelgangerService {
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
 
     private final SoundWrappedService soundWrappedService;
     private final GenreAnalysisService genreAnalysisService;
@@ -109,23 +113,21 @@ public class MusicDoppelgangerService {
                     
                 } catch (Exception e) {
                     // Skip this user if we can't get their data
-                    System.out.println("Error processing user " + following.get("username") + ": " + e.getMessage());
+                    log.info("Error processing user " + following.get("username") + ": " + e.getMessage(), e);
                     continue;
                 }
             }
             
-            if (similarityScores.isEmpty()) {
+            if (similarityScores.isEmpty())
                 return createNoDataResponse("Could not compare taste with followed users (may be due to privacy settings)");
-            }
             
             // Find user with highest similarity
             Map<String, Object> doppelganger = similarityScores.stream()
                 .max(Comparator.comparingDouble(score -> (Double) score.get("similarity")))
                 .orElse(null);
             
-            if (doppelganger == null) {
+            if (doppelganger == null)
                 return createNoDataResponse("No similar users found");
-            }
             
             // Format response
             Map<String, Object> doppelgangerData = new HashMap<String, Object>();
@@ -145,9 +147,10 @@ public class MusicDoppelgangerService {
             
             return result;
             
-        } catch (Exception e) {
-            System.err.println("Error finding Music Doppelgänger: " + e.getMessage());
-            e.printStackTrace();
+        }
+        
+        catch (Exception e) {
+            log.error("Error finding Music Doppelgänger: " + e.getMessage(), e);
             return createNoDataResponse("Error analyzing taste similarity: " + e.getMessage());
         }
     }
@@ -198,9 +201,8 @@ public class MusicDoppelgangerService {
             Object userObj = track.get("user");
             if (userObj instanceof Map<?, ?>) {
                 Object usernameObj = ((Map<?, ?>) userObj).get("username");
-                if (usernameObj instanceof String) {
+                if (usernameObj instanceof String)
                     artists.add(((String) usernameObj).toLowerCase());
-                }
             }
         }
         return artists;
@@ -225,9 +227,8 @@ public class MusicDoppelgangerService {
             Set<String> userTrackIds, Set<String> userArtists, Set<String> userGenres,
             Set<String> otherTrackIds, Set<String> otherArtists, Set<String> otherGenres) {
         
-        if (userTrackIds.isEmpty() && userArtists.isEmpty() && userGenres.isEmpty()) {
+        if (userTrackIds.isEmpty() && userArtists.isEmpty() && userGenres.isEmpty())
             return 0.0;
-        }
         
         // Calculate Jaccard similarity for each dimension
         double trackSimilarity = calculateJaccardSimilarity(userTrackIds, otherTrackIds);
@@ -258,12 +259,11 @@ public class MusicDoppelgangerService {
      * Calculate Jaccard similarity coefficient (intersection over union)
      */
     private double calculateJaccardSimilarity(Set<String> set1, Set<String> set2) {
-        if (set1.isEmpty() && set2.isEmpty()) {
+        if (set1.isEmpty() && set2.isEmpty())
             return 1.0;
-        }
-        if (set1.isEmpty() || set2.isEmpty()) {
+
+        if (set1.isEmpty() || set2.isEmpty())
             return 0.0;
-        }
         
         Set<String> intersection = new HashSet<String>(set1);
         intersection.retainAll(set2);

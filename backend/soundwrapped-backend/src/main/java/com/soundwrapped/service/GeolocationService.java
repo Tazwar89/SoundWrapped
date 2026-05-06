@@ -2,9 +2,12 @@ package com.soundwrapped.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.client.RestClientException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,7 +18,8 @@ import java.util.Map;
  */
 @Service
 public class GeolocationService {
-    
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
+
     private final RestTemplate restTemplate;
     
     @Value("${geolocation.api.provider:ipapi}")
@@ -35,12 +39,13 @@ public class GeolocationService {
         try {
             // Use ipapi.co (free tier: 1000 requests/day, no API key needed)
             String url;
-            if (ipAddress != null && !ipAddress.isEmpty()) {
+
+            if (ipAddress != null && !ipAddress.isEmpty())
                 url = "https://ipapi.co/" + ipAddress + "/json/";
-            } else {
+            
+            else
                 // Get location from current request IP
                 url = "https://ipapi.co/json/";
-            }
             
             HttpHeaders headers = new HttpHeaders();
             headers.set("User-Agent", "SoundWrapped/1.0");
@@ -55,9 +60,9 @@ public class GeolocationService {
             );
             
             Map<String, Object> data = response.getBody();
-            if (data == null || data.containsKey("error")) {
+
+            if (data == null || data.containsKey("error"))
                 return getFallbackLocation();
-            }
             
             // Transform ipapi.co response to our format
             Map<String, Object> location = new HashMap<String, Object>();
@@ -70,8 +75,10 @@ public class GeolocationService {
             
             return location;
             
-        } catch (RestClientException e) {
-            System.out.println("Error fetching geolocation from ipapi.co: " + e.getMessage());
+        }
+
+        catch (RestClientException e) {
+            log.info("Error fetching geolocation from ipapi.co: " + e.getMessage());
             // Fallback to alternative service or default
             return getFallbackLocation();
         }
@@ -97,10 +104,10 @@ public class GeolocationService {
             );
             
             Map<String, Object> data = response.getBody();
-            if (data == null || !"success".equals(data.get("status"))) {
+
+            if (data == null || !"success".equals(data.get("status")))
                 return getFallbackLocation();
-            }
-            
+
             Map<String, Object> location = new HashMap<String, Object>();
             location.put("city", data.getOrDefault("city", "Unknown"));
             location.put("country", data.getOrDefault("country", "Unknown"));
@@ -111,8 +118,11 @@ public class GeolocationService {
             
             return location;
             
-        } catch (RestClientException e) {
-            System.out.println("Error fetching geolocation from ip-api.com: " + e.getMessage());
+        }
+
+        catch (RestClientException e) {
+            log.info("Error fetching geolocation from ip-api.com: " + e.getMessage());
+
             return getFallbackLocation();
         }
     }
@@ -129,17 +139,18 @@ public class GeolocationService {
     }
     
     private Double parseDouble(Object value, Double defaultValue) {
-        if (value == null) {
+        if (value == null)
             return defaultValue;
-        }
-        if (value instanceof Number) {
+
+        if (value instanceof Number)
             return ((Number) value).doubleValue();
-        }
+
         try {
             return Double.parseDouble(value.toString());
-        } catch (NumberFormatException e) {
+        }
+
+        catch (NumberFormatException e) {
             return defaultValue;
         }
     }
 }
-

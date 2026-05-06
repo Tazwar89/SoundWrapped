@@ -2,7 +2,11 @@ package com.soundwrapped.service;
 
 import com.soundwrapped.entity.UserActivity;
 import com.soundwrapped.repository.UserActivityRepository;
+
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -18,6 +22,7 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ArtistAnalyticsService {
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
 
     private final SoundWrappedService soundWrappedService;
     private final UserActivityRepository activityRepository;
@@ -179,7 +184,7 @@ public class ArtistAnalyticsService {
             ));
             
         } catch (Exception e) {
-            System.err.println("Error getting artist analytics: " + e.getMessage());
+            log.error("Error getting artist analytics: " + e.getMessage());
             e.printStackTrace();
             analytics.put("isArtist", false);
             analytics.put("error", e.getMessage());
@@ -226,7 +231,7 @@ public class ArtistAnalyticsService {
             return new ArrayList<Map<String, Object>>(artists.values());
             
         } catch (Exception e) {
-            System.err.println("Error getting artist recommendations: " + e.getMessage());
+            log.error("Error getting artist recommendations: " + e.getMessage());
             return new ArrayList<Map<String, Object>>();
         }
     }

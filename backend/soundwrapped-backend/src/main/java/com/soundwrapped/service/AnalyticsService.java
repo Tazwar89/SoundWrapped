@@ -1,7 +1,11 @@
 package com.soundwrapped.service;
 
 import com.soundwrapped.repository.UserActivityRepository;
+
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -15,6 +19,7 @@ import java.util.Map;
  */
 @Service
 public class AnalyticsService {
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
 
     private final UserActivityRepository activityRepository;
     private final GenreAnalysisService genreAnalysisService;
@@ -116,7 +121,7 @@ public class AnalyticsService {
             Map<String, Object> doppelganger = musicDoppelgangerService.findMusicDoppelganger();
             analytics.put("musicDoppelganger", doppelganger);
         } catch (Exception e) {
-            System.out.println("Error finding Music Doppelgänger: " + e.getMessage());
+            log.info("Error finding Music Doppelgänger: " + e.getMessage());
             analytics.put("musicDoppelganger", Map.of("found", false, "message", "Could not analyze taste similarity"));
         }
         

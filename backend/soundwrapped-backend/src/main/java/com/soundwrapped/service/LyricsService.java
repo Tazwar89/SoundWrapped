@@ -4,6 +4,9 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
+import org.springframework.javapoet.ClassName;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.*;
 
 /**
@@ -12,7 +15,8 @@ import java.util.*;
  */
 @Service
 public class LyricsService {
-    
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
+
     private final RestTemplate restTemplate;
     private static final String LYRICS_API_BASE_URL = "https://api.lyrics.ovh/v1";
     
@@ -30,10 +34,9 @@ public class LyricsService {
      */
     @Cacheable(value = "lyrics", key = "#artist + '|' + #title", unless = "#result == null")
     public String getLyrics(String artist, String title) {
-        if (artist == null || artist.isEmpty() || title == null || title.isEmpty()) {
+        if (artist == null || artist.isEmpty() || title == null || title.isEmpty())
             return null;
-        }
-        
+
         try {
             // Clean artist and title names (remove special characters, extra spaces)
             String cleanArtist = cleanArtistName(artist);
@@ -58,20 +61,25 @@ public class LyricsService {
             Map<String, Object> body = response.getBody();
             if (response.getStatusCode().is2xxSuccessful() && body != null) {
                 Object lyricsObj = body.get("lyrics");
-                if (lyricsObj instanceof String lyrics) {
+    
+                if (lyricsObj instanceof String lyrics)
                     // Clean up lyrics (remove extra whitespace, normalize line breaks)
                     return cleanLyrics(lyrics);
-                }
             }
-        } catch (org.springframework.web.client.HttpClientErrorException e) {
+        }
+        
+        catch (org.springframework.web.client.HttpClientErrorException e) {
             // 404 means lyrics not found - this is expected for many tracks
-            if (e.getStatusCode().value() == 404) {
-                System.out.println("Lyrics not found for: " + artist + " - " + title);
-            } else {
-                System.out.println("Error fetching lyrics: " + e.getStatusCode() + " - " + e.getMessage());
-            }
-        } catch (Exception e) {
-            System.out.println("Exception fetching lyrics for " + artist + " - " + title + ": " + e.getMessage());
+            if (e.getStatusCode().value() == 404)
+                log.info("Lyrics not found for: " + artist + " - " + title);
+
+            else
+                log.info("Error fetching lyrics: " + e.getStatusCode() + " - " + e.getMessage(), e);
+
+        }
+        
+        catch (Exception e) {
+            log.info("Exception fetching lyrics for " + artist + " - " + title + ": " + e.getMessage(), e);
         }
         
         return null;
