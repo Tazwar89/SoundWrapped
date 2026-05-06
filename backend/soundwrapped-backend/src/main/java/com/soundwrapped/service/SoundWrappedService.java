@@ -2537,15 +2537,21 @@ public class SoundWrappedService {
 					})
 					.limit(limit)
 					.collect(java.util.stream.Collectors.toList());
-			} catch (HttpClientErrorException e) {
+			}
+			
+			catch (HttpClientErrorException e) {
 				log.error("HTTP error for genre " + genreName + ": " + e.getStatusCode() + " - " + e.getMessage());
 				return new ArrayList<Map<String, Object>>();
-			} catch (Exception e) {
+			}
+	
+			catch (Exception e) {
 				log.error("Error fetching tracks for genre " + genreName + ": " + e.getMessage());
 				e.printStackTrace();
 				return new ArrayList<Map<String, Object>>();
 			}
-		} catch (Exception e) {
+		}
+
+		catch (Exception e) {
 			log.error("Error fetching tracks from genre tag " + genreName + ": " + e.getMessage());
 			e.printStackTrace();
 			return new ArrayList<Map<String, Object>>();
@@ -2629,12 +2635,6 @@ public class SoundWrappedService {
 	}
 
 	/**
-	 * Gets a description for a genre.
-	 * 
-	 * @param genreName The genre name
-	 * @return Description of the genre
-	 */
-	/**
 	 * Gets a description for a music genre using Groq API.
 	 * Uses context-aware prompts to ensure descriptions are about the music genre, not unrelated topics.
 	 * Falls back to hardcoded descriptions if Groq API fails.
@@ -2659,13 +2659,7 @@ public class SoundWrappedService {
 		return genreName.substring(0, 1).toUpperCase() + genreName.substring(1)
 				+ " is a diverse and evolving music genre with a rich history and dedicated fanbase.";
 	}
-	
-	/**
-	 * Gets a description for an artist based on their profile information.
-	 * 
-	 * @param artist Artist data from SoundCloud API
-	 * @return A description of the artist
-	 */
+
 	/**
 	 * Gets a description for an artist based on their profile information.
 	 * Generates AI-style descriptions similar to genre descriptions.
@@ -3302,37 +3296,14 @@ public class SoundWrappedService {
 	 */
 	@org.springframework.cache.annotation.Cacheable(value = "groqDescriptions", key = "#entityName.toLowerCase() + '|' + #entityType.toLowerCase()", unless = "#result == null || #result.isEmpty()")
 	private String getGroqDescription(String entityName, String entityType) {		
-		log.info("========================================");
 		log.info("getGroqDescription called for: " + entityName + " (" + entityType + ")");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		log.info("========================================");
-		// Use Groq API (free and fast)
-		log.info("  [GROQ] Using Groq API (free tier, fast inference)");
-		
+		log.info(" [GROQ] Using Groq API (free tier, fast inference)");
+
 		// Diagnostic: Check Groq API key status
 		log.info("  [DIAGNOSTIC] Initial Groq API key check:");
 		log.info("  - @Value injected groqApiKey: " + (this.groqApiKey == null || this.groqApiKey.trim().isEmpty() ? "NULL/EMPTY" : "PRESENT (length: " + this.groqApiKey.length() + ")"));
 		log.info("  - System property GROQ_API_KEY: " + (System.getProperty("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
 		log.info("  - Environment variable GROQ_API_KEY: " + (System.getenv("GROQ_API_KEY") != null ? "PRESENT" : "NULL"));
-		log.info("========================================");
 		
 		// Check if Groq API key is loaded - try multiple sources
 		String apiKey = groqApiKey;
@@ -3594,21 +3565,15 @@ public class SoundWrappedService {
 					return null;
 				}
 		} catch (HttpClientErrorException e) {			
-			log.info("========================================");
 			log.info("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
-			log.info("========================================");
 			log.info("Status Code: " + e.getStatusCode());
 			log.info("Status Text: " + e.getStatusText());
 			log.info("Message: " + e.getMessage());
-			log.info("========================================");
 			
-			log.error("========================================");
 			log.error("✗ HTTP ERROR calling Groq API for '" + entityName + "'");
-			log.error("========================================");
 			log.error("Status Code: " + e.getStatusCode());
 			log.error("Status Text: " + e.getStatusText());
 			log.error("Message: " + e.getMessage());
-			log.error("========================================");
 			if (e.getResponseBodyAsString() != null) {
 				String responseBody = e.getResponseBodyAsString();
 				log.info("Response Body: " + responseBody);
@@ -3644,40 +3609,28 @@ public class SoundWrappedService {
 			}
 			log.error("Full Stack Trace:");
 			e.printStackTrace();
-			log.error("========================================");
 		} catch (org.springframework.web.client.RestClientException e) {
 			// Catch RestClientException (parent of HttpClientErrorException)
-			log.info("========================================");
 			log.info("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
-			log.info("========================================");
 			log.info("Exception Type: " + e.getClass().getName());
 			log.info("Message: " + e.getMessage());
 			log.info("Full Stack Trace:");
 			e.printStackTrace();
-			log.info("========================================");
-			log.error("========================================");
 			log.error("✗ REST CLIENT EXCEPTION calling Groq API for '" + entityName + "'");
-			log.error("========================================");
 			log.error("Exception Type: " + e.getClass().getName());
 			log.error("Message: " + e.getMessage());
 			log.error("Full Stack Trace:");
 			e.printStackTrace();
-			log.error("========================================");
 		} catch (Exception e) {
-			log.info("========================================");
 			log.info("✗ GENERAL EXCEPTION calling Groq API for '" + entityName + "'");
-			log.info("========================================");
 			log.info("Exception Type: " + e.getClass().getName());
 			log.info("Message: " + e.getMessage());
 			log.info("Full Stack Trace:");
 			e.printStackTrace();
-			log.info("========================================");
 		}
 		}
 		
-		log.error("========================================");
 		log.error("✗ Returning null - Groq description generation failed for: " + entityName);
-		log.error("========================================");
 		return null;
 	}
 	

@@ -3,6 +3,9 @@ package com.soundwrapped.service;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.javapoet.ClassName;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Scheduled service to proactively refresh SoundCloud access tokens
@@ -12,7 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 @Service
 @ConditionalOnProperty(name = "soundwrapped.token-refresh.enabled", havingValue = "true", matchIfMissing = true)
 public class TokenRefreshScheduler {
-
+	private static final Logger log = LoggerFactory.getLogger(ClassName.class);
 	private final SoundWrappedService soundWrappedService;
 	private final TokenStore tokenStore;
 
@@ -40,19 +43,18 @@ public class TokenRefreshScheduler {
 			if (tokenStore.needsRefresh()) {
 				String refreshToken = tokenStore.getRefreshToken();
 				if (refreshToken != null && !refreshToken.isBlank()) {
-					System.out.println("[TokenRefreshScheduler] 🔄 Proactively refreshing access token...");
+					log.info("[TokenRefreshScheduler] 🔄 Proactively refreshing access token...");
 					soundWrappedService.refreshAccessToken(refreshToken);
-					System.out.println("[TokenRefreshScheduler] ✅ Token refreshed successfully");
+					log.info("[TokenRefreshScheduler] ✅ Token refreshed successfully");
 				} else {
-					System.out.println("[TokenRefreshScheduler] ⚠️ No refresh token available - user needs to re-authenticate");
+					log.info("[TokenRefreshScheduler] ⚠️ No refresh token available - user needs to re-authenticate");
 				}
 			} else {
-				System.out.println("[TokenRefreshScheduler] ✓ Token is still valid, no refresh needed");
+				log.info("[TokenRefreshScheduler] ✓ Token is still valid, no refresh needed");
 			}
 		} catch (Exception e) {
-			System.err.println("[TokenRefreshScheduler] ❌ Error refreshing token: " + e.getMessage());
+			log.error("[TokenRefreshScheduler] ❌ Error refreshing token: " + e.getMessage());
 			e.printStackTrace();
 		}
 	}
 }
-

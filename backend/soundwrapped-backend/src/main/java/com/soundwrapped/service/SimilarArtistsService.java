@@ -1,10 +1,15 @@
 package com.soundwrapped.service;
 
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
+import org.springframework.javapoet.ClassName;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.*;
 
 /**
@@ -13,7 +18,7 @@ import java.util.*;
  */
 @Service
 public class SimilarArtistsService {
-    
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
     private final RestTemplate restTemplate;
     
     @Value("${lastfm.api-key:}")
@@ -119,9 +124,9 @@ public class SimilarArtistsService {
                 }
             }
         } catch (org.springframework.web.client.HttpClientErrorException e) {
-            System.out.println("Last.fm API error for " + artistName + ": " + e.getStatusCode() + " - " + e.getMessage());
+            log.info("Last.fm API error for " + artistName + ": " + e.getStatusCode() + " - " + e.getMessage());
         } catch (Exception e) {
-            System.out.println("Error fetching similar artists for " + artistName + ": " + e.getMessage());
+            log.info("Error fetching similar artists for " + artistName + ": " + e.getMessage());
         }
         
         return new ArrayList<Map<String, Object>>();
@@ -195,7 +200,7 @@ public class SimilarArtistsService {
                 }
             }
         } catch (Exception e) {
-            System.out.println("Error fetching top tracks for " + artistName + ": " + e.getMessage());
+            log.info("Error fetching top tracks for " + artistName + ": " + e.getMessage());
         }
         
         return new ArrayList<Map<String, Object>>();

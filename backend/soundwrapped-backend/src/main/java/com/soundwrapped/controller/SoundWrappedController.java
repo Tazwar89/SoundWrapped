@@ -171,60 +171,71 @@ public class SoundWrappedController {
 
 	@GetMapping("/wrapped/full")
 	public Map<String, Object> getWrappedSummary() {
-		try {
-			return soundWrappedService.formattedWrappedSummary();
-		} catch (Exception e) {
-			try {
-				Map<String, Object> profile = soundWrappedService.getUserProfile();
-				Map<String, Object> minimalWrapped = new HashMap<>();
-				Map<String, Object> wrappedProfile = new HashMap<>();
-				wrappedProfile.put("username", profile.get("username"));
-				wrappedProfile.put("followers", profile.get("followers_count"));
-				wrappedProfile.put("tracksUploaded", profile.getOrDefault("track_count", 0));
-				wrappedProfile.put("playlistsCreated", profile.getOrDefault("playlist_count", 0));
-				wrappedProfile.put("accountAgeYears", 0);
-				minimalWrapped.put("profile", wrappedProfile);
-				minimalWrapped.put("topTracks", new ArrayList<>());
-				minimalWrapped.put("topArtists", new ArrayList<>());
-				minimalWrapped.put("topRepostedTracks", new ArrayList<>());
-				Map<String, Object> stats = new HashMap<>();
-				stats.put("totalListeningHours", 0);
-				stats.put("likesGiven", profile.getOrDefault("public_favorites_count", 0));
-				stats.put("tracksUploaded", profile.getOrDefault("track_count", 0));
-				stats.put("commentsPosted", 0);
-				stats.put("booksYouCouldHaveRead", 0);
-				minimalWrapped.put("stats", stats);
-				minimalWrapped.put("funFact", "Unable to load full data - please try again.");
-				minimalWrapped.put("peakYear", "");
-				minimalWrapped.put("globalTasteComparison", "");
-				minimalWrapped.put("stories", new ArrayList<>());
-				return minimalWrapped;
-			} catch (Exception profileError) {
-				Map<String, Object> emptyWrapped = new HashMap<>();
-				Map<String, Object> emptyProfile = new HashMap<>();
-				emptyProfile.put("username", "Unknown");
-				emptyProfile.put("accountAgeYears", 0);
-				emptyProfile.put("followers", 0);
-				emptyProfile.put("tracksUploaded", 0);
-				emptyProfile.put("playlistsCreated", 0);
-				emptyWrapped.put("profile", emptyProfile);
-				emptyWrapped.put("topTracks", new ArrayList<>());
-				emptyWrapped.put("topArtists", new ArrayList<>());
-				emptyWrapped.put("topRepostedTracks", new ArrayList<>());
-				Map<String, Object> emptyStats = new HashMap<>();
-				emptyStats.put("totalListeningHours", 0);
-				emptyStats.put("likesGiven", 0);
-				emptyStats.put("tracksUploaded", 0);
-				emptyStats.put("commentsPosted", 0);
-				emptyStats.put("booksYouCouldHaveRead", 0);
-				emptyWrapped.put("stats", emptyStats);
-				emptyWrapped.put("funFact", "Unable to load data - please try again later");
-				emptyWrapped.put("peakYear", "");
-				emptyWrapped.put("globalTasteComparison", "");
-				emptyWrapped.put("stories", new ArrayList<>());
-				return emptyWrapped;
-			}
-		}
+    	try {
+        	return soundWrappedService.formattedWrappedSummary();
+    	}
+
+		catch (Exception e) {
+        	try {
+            	Map<String, Object> profile = soundWrappedService.getUserProfile();
+
+				return buildFallbackWrapped(profile);
+        	}
+			catch (Exception profileError) {
+            	return buildEmptyWrapped();
+        	}
+    	}
+	}
+
+	private Map<String, Object> buildFallbackWrapped(Map<String, Object> profile) {
+    	Map<String, Object> wrappedProfile = new HashMap<>();
+    	wrappedProfile.put("username", profile.get("username"));
+    	wrappedProfile.put("followers", profile.get("followers_count"));
+    	wrappedProfile.put("tracksUploaded", profile.getOrDefault("track_count", 0));
+    	wrappedProfile.put("playlistsCreated", profile.getOrDefault("playlist_count", 0));
+    	wrappedProfile.put("accountAgeYears", 0);
+
+    	Map<String, Object> stats = new HashMap<>();
+    	stats.put("totalListeningHours", 0);
+    	stats.put("likesGiven", profile.getOrDefault("public_favorites_count", 0));
+    	stats.put("tracksUploaded", profile.getOrDefault("track_count", 0));
+    	stats.put("commentsPosted", 0);
+    	stats.put("booksYouCouldHaveRead", 0);
+
+    	return buildWrappedShell(wrappedProfile, stats, "Unable to load full data - please try again.");
+	}
+
+	private Map<String, Object> buildEmptyWrapped() {
+    	Map<String, Object> profile = new HashMap<>();
+    	profile.put("username", "Unknown");
+    	profile.put("accountAgeYears", 0);
+		profile.put("followers", 0);
+		profile.put("tracksUploaded", 0);
+    	profile.put("playlistsCreated", 0);
+
+		Map<String, Object> stats = new HashMap<>();
+		stats.put("totalListeningHours", 0);
+		stats.put("likesGiven", 0);
+		stats.put("tracksUploaded", 0);
+		stats.put("commentsPosted", 0);
+		stats.put("booksYouCouldHaveRead", 0);
+
+    	return buildWrappedShell(profile, stats, "Unable to load data - please try again later");
+	}
+
+	private Map<String, Object> buildWrappedShell(Map<String, Object> profile, Map<String, Object> stats, String funFact) {
+		Map<String, Object> wrapped = new HashMap<>();
+		wrapped.put("profile", profile);
+		wrapped.put("topTracks", new ArrayList<>());
+		wrapped.put("topArtists", new ArrayList<>());
+		wrapped.put("topRepostedTracks", new ArrayList<>());
+		wrapped.put("stats", stats);
+		wrapped.put("funFact", funFact);
+		wrapped.put("peakYear", "");
+		wrapped.put("globalTasteComparison", "");
+		wrapped.put("stories", new ArrayList<>());
+
+		return wrapped;
 	}
 
 	@GetMapping("/dashboard/analytics")

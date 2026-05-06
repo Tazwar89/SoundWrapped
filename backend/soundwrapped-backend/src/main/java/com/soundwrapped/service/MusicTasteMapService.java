@@ -1,7 +1,12 @@
 package com.soundwrapped.service;
 
 import com.soundwrapped.repository.UserLocationRepository;
+
+import org.springframework.javapoet.ClassName;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -11,7 +16,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class MusicTasteMapService {
-    
+    private static final Logger log = LoggerFactory.getLogger(ClassName.class);
+
     private final SoundWrappedService soundWrappedService;
     private final UserLocationRepository locationRepository;
     
@@ -114,7 +120,7 @@ public class MusicTasteMapService {
                         }
                     } catch (Exception e) {
                         // Skip users we can't analyze (may hit rate limits or private profiles)
-                        System.out.println("Skipping user " + userId + " in " + city + ": " + e.getMessage());
+                        log.info("Skipping user " + userId + " in " + city + ": " + e.getMessage());
                         continue;
                     }
                 }
@@ -162,7 +168,7 @@ public class MusicTasteMapService {
                 .collect(Collectors.toList());
                 
         } catch (Exception e) {
-            System.out.println("Error generating music taste map: " + e.getMessage());
+            log.info("Error generating music taste map: " + e.getMessage());
             e.printStackTrace();
             return new ArrayList<Map<String, Object>>();
         }
