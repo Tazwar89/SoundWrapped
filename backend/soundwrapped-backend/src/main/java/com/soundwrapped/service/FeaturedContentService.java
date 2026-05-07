@@ -7,9 +7,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
+import org.springframework.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import jakarta.annotation.PostConstruct;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -23,6 +25,7 @@ import java.util.*;
 @Service
 public class FeaturedContentService {
     private static final Logger log = LoggerFactory.getLogger(FeaturedContentService.class);
+    private static final String TOKEN_URL = "https://api.soundcloud.com/oauth2/token";
 
     private final SoundWrappedService soundWrappedService;
     private final LyricsService lyricsService;
@@ -1162,26 +1165,30 @@ public class FeaturedContentService {
 		var tokenOpt = tokenStore.getToken();
 		if (tokenOpt.isPresent()) {
 			Token token = tokenOpt.get();
-			if (!token.isExpired()) {
+
+			if (!token.isExpired())
 				return token.getAccessToken();
-			} else {
+
+            else {
 				// Token is expired, try to refresh it
 				try {
 					String refreshToken = token.getRefreshToken();
 					if (refreshToken != null && !refreshToken.isBlank()) {
 						log.info("Token expired, attempting to refresh...");
-						String newAccessToken = refreshAccessToken(refreshToken);
-						if (newAccessToken != null) {
+						String newAccessToken = soundWrappedService.refreshAccessToken(refreshToken);
+
+						if (newAccessToken != null)
 							return newAccessToken;
-						}
 					}
-				} catch (Exception e) {
+				}
+
+                catch (Exception e) {
 					log.info("Failed to refresh user token: " + e.getMessage());
 					// Fall through to client credentials
 				}
 			}
 		}
-		
+
 		// If user token not available or refresh failed, use client credentials token
 		log.info("Using client credentials token for public endpoints");
 		return getClientCredentialsToken();
@@ -2927,8 +2934,73 @@ public class FeaturedContentService {
 		return new ArrayList<Map<String, Object>>();
 	}
 
-    //
-    // Any call inside these methods to soundWrappedService.getPopularTracks(n)
-    // becomes this.getPopularTracks(n) since that method is moving here too.
-    // Any call to tokenStore, restTemplate, clientId etc. must be injected.
+    /**
+	 * Gets an app-level access token using client credentials flow.
+	 * This allows public endpoints to work without user authentication.
+	 * 
+	 * @return Access token string, or null if unavailable
+	 */
+	private String getClientCredentialsToken() {
+		try {
+			log.info("Attempting to get client credentials token...");
+			HttpHeaders headers = new HttpHeaders();
+			headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+			headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
+
+			MultiValueMap<String, String> body = new LinkedMultiValueMap<String, String>();
+			body.add("grant_type", "client_credentials");
+			body.add("client_id", clientId);
+			body.add("client_secret", clientSecret);
+
+			HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<MultiValueMap<String, String>>(body, headers);
+			ResponseEntity<Map<String, Object>> response = restTemplate
+					.exchange(TOKEN_URL, HttpMethod.POST, request, new ParameterizedTypeReference<Map<String, Object>>(){});
+
+			Map<String, Object> responseBody = response.getBody();
+
+			if (responseBody == null || !responseBody.containsKey("access_token")) {
+				log.error("Failed to get client credentials token. Response: " + responseBody);
+				log.error("Note: SoundCloud may not support client_credentials grant type. Falling back to null.");
+
+				return null;
+			}
+
+			String accessToken = (String) responseBody.get("access_token");
+			log.info("Successfully obtained client credentials token (length: " + (accessToken != null ? accessToken.length() : 0) + ")");
+
+			return accessToken;
+		}
+
+        catch (org.springframework.web.client.HttpClientErrorException e) {
+			log.error("HTTP error getting client credentials token: " + e.getStatusCode() + " - " + e.getMessage());
+			log.error("Response body: " + e.getResponseBodyAsString());
+			log.error("Note: SoundCloud may not support client_credentials grant type.");
+
+			return null;
+		}
+
+        catch (Exception e) {
+			log.error("Error getting client credentials token: " + e.getMessage());
+			e.printStackTrace();
+
+			return null;
+		}
+	}
+
+    /**
+	 * Clear caches on startup to ensure fresh data with tracks
+	 */
+	@PostConstruct
+	public void clearCachesOnStartup() {
+		log.info("Clearing daily caches on startup to ensure fresh data...");
+		/*cachedGenreOfTheDay = null;
+		cachedGenreDate = null;
+		cachedSongOfTheDay = null;
+		cachedSongDate = null;
+		cachedArtistOfTheDay = null;
+		cachedArtistDate = null;
+		cachedBuzzingTrack = null;
+		cachedBuzzingDate = null;*/
+        clearCache();
+	}
 }

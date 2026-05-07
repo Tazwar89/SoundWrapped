@@ -1,6 +1,7 @@
 package com.soundwrapped.controller;
 
 import com.soundwrapped.service.SoundWrappedService;
+import com.soundwrapped.service.FeaturedContentService;
 import com.soundwrapped.service.AnalyticsService;
 import com.soundwrapped.service.MusicDoppelgangerService;
 import com.soundwrapped.service.ArtistAnalyticsService;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
 @RequestMapping("/api/soundcloud")
 public class SoundWrappedController {
 	private final SoundWrappedService soundWrappedService;
+	private final FeaturedContentService featuredContentService;
 	private final AnalyticsService analyticsService;
 	private final MusicDoppelgangerService musicDoppelgangerService;
 	private final ArtistAnalyticsService artistAnalyticsService;
@@ -36,6 +38,7 @@ public class SoundWrappedController {
 
 	public SoundWrappedController(
 			SoundWrappedService soundCloudService,
+			FeaturedContentService featuredContentService,
 			AnalyticsService analyticsService,
 			MusicDoppelgangerService musicDoppelgangerService,
 			ArtistAnalyticsService artistAnalyticsService,
@@ -43,6 +46,7 @@ public class SoundWrappedController {
 			SimilarArtistsService similarArtistsService,
 			UserActivityRepository userActivityRepository) {
 		this.soundWrappedService = soundCloudService;
+		this.featuredContentService = featuredContentService;
 		this.analyticsService = analyticsService;
 		this.musicDoppelgangerService = musicDoppelgangerService;
 		this.artistAnalyticsService = artistAnalyticsService;
@@ -91,36 +95,45 @@ public class SoundWrappedController {
 		try {
 			Map<String, Object> profile = soundWrappedService.getUserProfile();
 			String userId = String.valueOf(profile.getOrDefault("id", "unknown"));
+
 			return soundWrappedService.getUserTopTracksByPlays(userId, 50);
-		} catch (Exception e) {
-			return new ArrayList<>();
+		}
+
+		catch (Exception e) {
+			return new ArrayList<Map<String, Object>>();
 		}
 	}
 
 	@GetMapping("/popular/tracks")
 	public List<Map<String, Object>> getPopularTracks(@RequestParam(defaultValue = "4") int limit) {
 		try {
-			return soundWrappedService.getPopularTracks(limit);
-		} catch (Exception e) {
-			return new ArrayList<>();
+			return featuredContentService.getPopularTracks(limit);
+		}
+
+		catch (Exception e) {
+			return new ArrayList<Map<String, Object>>();
 		}
 	}
 
 	@GetMapping("/buzzing")
 	public Map<String, Object> getBuzzingTrack() {
 		try {
-			return soundWrappedService.getBuzzingTrack();
-		} catch (Exception e) {
-			return new HashMap<>();
+			return featuredContentService.getBuzzingTrack();
+		}
+
+		catch (Exception e) {
+			return new HashMap<String, Object>();
 		}
 	}
 
 	@GetMapping("/featured/track")
 	public Map<String, Object> getFeaturedTrack() {
 		try {
-			return soundWrappedService.getFeaturedTrack();
-		} catch (Exception e) {
-			return new HashMap<>();
+			return featuredContentService.getFeaturedTrack();
+		}
+
+		catch (Exception e) {
+			return new HashMap<String, Object>();
 		}
 	}
 
@@ -128,8 +141,11 @@ public class SoundWrappedController {
 	public Map<String, Object> getFeaturedArtist(@RequestParam(required = false) Boolean forceRefresh) {
 		try {
 			boolean shouldForceRefresh = forceRefresh != null && forceRefresh;
-			return soundWrappedService.getFeaturedArtist(shouldForceRefresh);
-		} catch (Exception e) {
+
+			return featuredContentService.getFeaturedArtist(shouldForceRefresh);
+		}
+
+		catch (Exception e) {
 			return new HashMap<String, Object>();
 		}
 	}
@@ -137,12 +153,15 @@ public class SoundWrappedController {
 	@GetMapping("/featured/genre")
 	public Map<String, Object> getFeaturedGenre() {
 		try {
-			return soundWrappedService.getFeaturedGenreWithTracks();
-		} catch (Exception e) {
-			Map<String, Object> result = new HashMap<>();
+			return featuredContentService.getFeaturedGenreWithTracks();
+		}
+
+		catch (Exception e) {
+			Map<String, Object> result = new HashMap<String, Object>();
 			result.put("genre", "electronic");
 			result.put("description", "Electronic music encompasses a wide range of genres that primarily use electronic instruments and technology.");
 			result.put("tracks", new ArrayList<>());
+
 			return result;
 		}
 	}
@@ -152,15 +171,19 @@ public class SoundWrappedController {
 	 */
 	@PostMapping("/featured/clear-cache")
 	public Map<String, Object> clearFeaturedCache() {
-		Map<String, Object> result = new HashMap<>();
+		Map<String, Object> result = new HashMap<String, Object>();
 		try {
-			soundWrappedService.clearFeaturedCache();
+			featuredContentService.clearCache();
 			result.put("success", true);
 			result.put("message", "Featured content cache cleared.");
+
 			return result;
-		} catch (Exception e) {
+		}
+
+		catch (Exception e) {
 			result.put("success", false);
 			result.put("message", "Failed to clear cache: " + e.getMessage());
+
 			return result;
 		}
 	}
