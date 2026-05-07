@@ -89,8 +89,6 @@ public class FeaturedContentService {
         cachedBuzzingDate = null;
     }
 
-    // Move getFeaturedTrack(), getFeaturedArtist(), getFeaturedGenreWithTracks(),
-    // getBuzzingTrack(), getPopularTracks() here verbatim from SoundWrappedService.
     /**
 	 * Gets a random featured genre and fetches popular tracks from that genre.
 	 * Uses SoundCloud's tag-based popular tracks endpoint.
@@ -856,301 +854,183 @@ public class FeaturedContentService {
 	private List<Map<String, Object>> getTracksFromGenreTag(String genreName, int limit) {
 		try {
 			String accessToken = getAccessTokenForRequest();
+
 			if (accessToken == null) {
 				log.error("No access token available for genre tag request.");
+
 				return new ArrayList<Map<String, Object>>();
 			}
-			
-		// Try using the resolve endpoint first for tag URLs (e.g., soundcloud.com/tags/ambient/popular-tracks)
-		// If that fails, fall back to the direct /tracks?tags= endpoint
-		String encodedGenre = java.net.URLEncoder.encode(genreName.toLowerCase(), "UTF-8");
-		String tagUrl = "https://soundcloud.com/tags/" + encodedGenre + "/popular-tracks";
+
+            // Try using the resolve endpoint first for tag URLs (e.g., soundcloud.com/tags/ambient/popular-tracks)
+		    // If that fails, fall back to the direct /tracks?tags= endpoint
+		    String encodedGenre = java.net.URLEncoder.encode(genreName.toLowerCase(), "UTF-8");
+		    String tagUrl = "https://soundcloud.com/tags/" + encodedGenre + "/popular-tracks";
 		
-		log.info("Fetching tracks from genre tag: " + genreName);
-		log.info("Encoded genre: " + encodedGenre);
-		log.info("Tag URL: " + tagUrl);
-		
-		// First, try to resolve the tag URL
-		String url = null;
-		try {
-			String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(tagUrl, "UTF-8");
-			log.info("Attempting to resolve tag URL: " + resolveUrl);
+	        log.info("Fetching tracks from genre tag: " + genreName);
+
+		    // First, try to resolve the tag URL
+		    String url = null;
+
+		    try {
+			    String resolveUrl = soundCloudApiBaseUrl + "/resolve?url=" + java.net.URLEncoder.encode(tagUrl, "UTF-8");
+			    HttpHeaders resolveHeaders = new HttpHeaders();
+			    resolveHeaders.setBearerAuth(accessToken);
+                resolveHeaders.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
+                resolveHeaders.set("Accept", "application/json");
+                HttpEntity<String> resolveRequest = new HttpEntity<String>(resolveHeaders);
 			
-			HttpHeaders resolveHeaders = new HttpHeaders();
-			resolveHeaders.setBearerAuth(accessToken);
-			resolveHeaders.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
-			resolveHeaders.set("Accept", "application/json");
-			HttpEntity<String> resolveRequest = new HttpEntity<String>(resolveHeaders);
-			
-			ResponseEntity<Map<String, Object>> resolveResponse = restTemplate.exchange(
-				resolveUrl,
-				HttpMethod.GET,
-				resolveRequest,
+                ResponseEntity<Map<String, Object>> resolveResponse = restTemplate.exchange(
+                    resolveUrl,
+                    HttpMethod.GET,
+                    resolveRequest,
+                    new ParameterizedTypeReference<Map<String, Object>>(){}
+                );
+
+                if (resolveResponse.getStatusCode().is2xxSuccessful() && resolveResponse.getBody() != null) {
+                    Map<String, Object> resolved = resolveResponse.getBody();
+                    Object kind = resolved.get("kind");
+
+                    if ("playlist".equals(kind) || "system-playlist".equals(kind)) {
+                        // If it resolves to a playlist, get tracks from the playlist
+                        Object playlistId = resolved.get("id");
+
+                        if (playlistId != null) {
+                            url = soundCloudApiBaseUrl + "/playlists/" + playlistId + "/tracks?limit=" + (limit * 10) + "&linked_partitioning=true";
+                            log.info("Resolved to playlist, using URL: " + url);
+                        }
+                    }
+                }
+		    }
+
+            catch (Exception e) {
+                log.info("Could not resolve tag URL, will try direct endpoint: " + e.getMessage());
+            }
+
+            // Fallback to direct /tracks?tags= endpoint if resolve didn't work
+            if (url == null) {
+                url = soundCloudApiBaseUrl + "/tracks?tags=" + encodedGenre + 
+                    "&limit=" + (limit * 10) + "&linked_partitioning=true";
+                log.info("Using direct tracks endpoint: " + url);
+            }
+
+            // Fetch tracks from the resolved or fallback URL
+			HttpHeaders headers = new HttpHeaders();
+			headers.setBearerAuth(accessToken);
+			headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
+			headers.set("Accept", "application/json");
+			// SoundCloud returns paginated responses as objects with "collection" field
+			ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+				url, 
+				HttpMethod.GET, 
+				new HttpEntity<String>(headers), 
 				new ParameterizedTypeReference<Map<String, Object>>(){}
 			);
-			
-			if (resolveResponse.getStatusCode().is2xxSuccessful()) {
-				Map<String, Object> resolved = resolveResponse.getBody();
-				if (resolved == null) {
-					log.info("Resolved tag response body is null");
-				} else {
-				Object kind = resolved.get("kind");
-				if ("playlist".equals(kind) || "system-playlist".equals(kind)) {
-					// If it resolves to a playlist, get tracks from the playlist
-					Object playlistId = resolved.get("id");
-					if (playlistId != null) {
-						url = soundCloudApiBaseUrl + "/playlists/" + playlistId + "/tracks?limit=" + (limit * 10) + "&linked_partitioning=true";
-						log.info("Resolved to playlist, using URL: " + url);
-					}
-				}
-				}
+
+			log.info("Genre tag response status: " + response.getStatusCode());
+				
+			if (!response.getStatusCode().is2xxSuccessful()) {
+				log.error("Genre tag API returned non-2xx status: " + response.getStatusCode());
+
+                return new ArrayList<Map<String, Object>>();
 			}
-		}
-        
-        catch (Exception e) {
-			log.info("Could not resolve tag URL, will try direct /tracks?tags= endpoint: " + e.getMessage());
-		}
 
-		// Fallback to direct /tracks?tags= endpoint if resolve didn't work
-		if (url == null) {
-			url = soundCloudApiBaseUrl + "/tracks?tags=" + encodedGenre + 
-				"&limit=" + (limit * 10) + "&linked_partitioning=true";
-			log.info("Using direct tracks endpoint: " + url);
-		}
-		
-        try {
-			HttpHeaders headers = new HttpHeaders();
-				headers.setBearerAuth(accessToken);
-				headers.set("User-Agent", "SoundWrapped/1.0 (https://github.com/tazwarsikder/SoundWrapped)");
-				headers.set("Accept", "application/json");
-				HttpEntity<String> request = new HttpEntity<String>(headers);
-				
-				// SoundCloud returns paginated responses as objects with "collection" field
-				ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
-					url, 
-					HttpMethod.GET, 
-					request, 
-					new ParameterizedTypeReference<Map<String, Object>>(){}
-				);
-				
-				log.info("Genre tag response status: " + response.getStatusCode());
-				
-				if (!response.getStatusCode().is2xxSuccessful()) {
-					log.error("Genre tag API returned non-2xx status: " + response.getStatusCode());
-					return new ArrayList<Map<String, Object>>();
-				}
-				
-				Map<String, Object> responseBody = response.getBody();
-				if (responseBody == null) {
-					log.error("No response body from genre tag endpoint");
-					return new ArrayList<Map<String, Object>>();
-				}
-				
-				// Log response body keys for debugging
-				log.info("Genre tag response body keys: " + responseBody.keySet());
-				
-				// Extract tracks from paginated response
-				@SuppressWarnings("unchecked")
-				List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
-				
-				// Log how many tracks were returned
-				if (tracks != null) {
-					log.info("Received " + tracks.size() + " tracks from API for genre: " + genreName);
-					if (tracks.size() > 0) {
-						// Log first track's tags for debugging
-						Map<String, Object> firstTrack = tracks.get(0);
-						Object firstTagList = firstTrack.get("tag_list");
-						log.info("Sample track tags: " + firstTagList);
-					}
-				}
-                
-                else
-					log.info("No tracks in collection (tracks is null)");
-				
-				if (tracks == null || tracks.isEmpty()) {
-					// Try direct list format (some endpoints return arrays directly)
-					if (responseBody instanceof List) {
-						@SuppressWarnings("unchecked")
-						List<Map<String, Object>> directTracks = (List<Map<String, Object>>) responseBody;
-						if (directTracks != null && !directTracks.isEmpty()) {
-							log.info("Found " + directTracks.size() + " tracks in direct list format");
-							
-							// Filter tracks: English titles only and genre must be in tags
-							String genreLower = genreName.toLowerCase();
-							// Normalize genre: remove spaces, hyphens, and special characters like "&"
-							String genreNormalized = genreLower.replaceAll("[\\s&-]", "").replace("&", "");
-							// Create genre aliases for common variations (e.g., "drum & bass" -> "dnb", "drumandbass")
-							List<String> genreAliases = getGenreAliases(genreLower);
-							List<Map<String, Object>> filteredDirectTracks = new ArrayList<Map<String, Object>>();
-							
-							for (Map<String, Object> track : directTracks) {
-								// Check if title is in English
-								Object titleObj = track.get("title");
-								if (titleObj == null || !(titleObj instanceof String))
-									continue;
+            Map<String, Object> responseBody = response.getBody();
 
-								String title = (String) titleObj;
-								if (!isEnglishTitle(title)) {
-									log.info("  Filtered out (non-English): " + title);
-									continue;
-								}
-								
-								// Check if genre name appears in tag_list
-								Object tagListObj = track.get("tag_list");
-								if (tagListObj == null || !(tagListObj instanceof String)) {
-									log.info("  Filtered out (no tags): " + title);
-									continue;
-								}
-								String tagList = ((String) tagListObj).toLowerCase();
-								
-								// Check if genre name appears in tags (more flexible matching)
-								String[] tags = tagList.split(",");
-								boolean genreFound = false;
-								for (String tag : tags) {
-									String normalizedTag = tag.trim().toLowerCase();
-									// Normalize tag: remove spaces, hyphens, and special characters
-									String tagNormalized = normalizedTag.replaceAll("[\\s&-]", "").replace("&", "");
-									
-									// Use exact match on normalized strings OR check if tag contains genre name
-									// This handles cases like "country music", "country pop", etc.
-									if (normalizedTag.equals(genreLower) || tagNormalized.equals(genreNormalized) ||
-										normalizedTag.contains(genreLower) || tagNormalized.contains(genreNormalized)) {
-										genreFound = true;
-										break;
-									}
-									
-									// Also check against genre aliases
-									for (String alias : genreAliases) {
-										if (normalizedTag.equals(alias) || normalizedTag.contains(alias) ||
-											tagNormalized.contains(alias.replaceAll("[\\s&-]", "").replace("&", ""))) {
-											genreFound = true;
-											break;
-										}
-									}
-									if (genreFound)
-                                        break;
-								}
-								
-								if (!genreFound) {
-									log.info("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
-									continue;
-								}
-								
-								log.info("  ✓ Included: " + title + " | tags: " + tagList);
-								filteredDirectTracks.add(track);
-							}
-							
-							log.info("Filtered direct tracks to " + filteredDirectTracks.size() + " with English titles and genre in tags (from " + directTracks.size() + " total)");
-							
-							return filteredDirectTracks.stream()
-								.sorted((a, b) -> {
-									long countA = ((Number) a.getOrDefault("playback_count", 0)).longValue();
-									long countB = ((Number) b.getOrDefault("playback_count", 0)).longValue();
-									return Long.compare(countB, countA);
-								})
-								.limit(limit)
-								.collect(java.util.stream.Collectors.toList());
-						}
-					}
-					log.error("No tracks in collection from genre tag endpoint");
-					return new ArrayList<Map<String, Object>>();
-				}
-				
-				log.info("Found " + tracks.size() + " tracks in collection");
-				
-				// Filter tracks: English titles only and genre must be in tags
-				String genreLower = genreName.toLowerCase();
-				// Normalize genre: remove spaces, hyphens, and special characters like "&"
-				String genreNormalized = genreLower.replaceAll("[\\s&-]", "").replace("&", "");
-				// Create genre aliases for common variations (e.g., "drum & bass" -> "dnb", "drumandbass")
-				List<String> genreAliases = getGenreAliases(genreLower);
-				List<Map<String, Object>> filteredTracks = new ArrayList<Map<String, Object>>();
-				
-				for (Map<String, Object> track : tracks) {
-					// Check if title is in English
-					Object titleObj = track.get("title");
-					if (titleObj == null || !(titleObj instanceof String))
-						continue;
+            if (responseBody == null) {
+                log.error("No response body from genre tag endpoint");
 
-					String title = (String) titleObj;
-					if (!isEnglishTitle(title)) {
-						log.info("  Filtered out (non-English): " + title);
-						continue;
-					}
-					
-					// Check if genre name appears in tag_list
-					Object tagListObj = track.get("tag_list");
-					if (tagListObj == null || !(tagListObj instanceof String)) {
-						log.info("  Filtered out (no tags): " + title);
-						continue;
-					}
-					String tagList = ((String) tagListObj).toLowerCase();
-					
-					// Check if genre name appears in tags (more flexible matching)
-					String[] tags = tagList.split(",");
-					boolean genreFound = false;
-					for (String tag : tags) {
-						String normalizedTag = tag.trim().toLowerCase();
-						// Normalize tag: remove spaces, hyphens, and special characters
-						String tagNormalized = normalizedTag.replaceAll("[\\s&-]", "").replace("&", "");
-						
-						// Use exact match on normalized strings OR check if tag contains genre name
-						// This handles cases like "country music", "country pop", etc.
-						if (normalizedTag.equals(genreLower) || tagNormalized.equals(genreNormalized) ||
-							normalizedTag.contains(genreLower) || tagNormalized.contains(genreNormalized)) {
-							genreFound = true;
-							break;
-						}
-						
-						// Also check against genre aliases
-						for (String alias : genreAliases) {
-							if (normalizedTag.equals(alias) || normalizedTag.contains(alias) ||
-								tagNormalized.contains(alias.replaceAll("[\\s&-]", "").replace("&", ""))) {
-								genreFound = true;
-								break;
-							}
-						}
-						if (genreFound)
+                return new ArrayList<Map<String, Object>>();
+            }
+
+            // Extract tracks from paginated response
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> tracks = (List<Map<String, Object>>) responseBody.get("collection");
+
+            // Log how many tracks were returned
+            if (tracks == null || tracks.isEmpty()) {
+                log.info("No tracks in collection (tracks is null)");
+
+                return new ArrayList<Map<String, Object>>();
+            }
+
+            log.info("Found " + tracks.size() + " tracks in collection");
+            // Filter: English titles only, genre must appear in tag_list
+            String genreLower = genreName.toLowerCase();
+            String genreNormalized = genreLower.replaceAll("[\\s&-]", "");
+            List<String> genreAliases = getGenreAliases(genreLower);
+            List<Map<String, Object>> filteredTracks = new ArrayList<Map<String, Object>>();
+
+			for (Map<String, Object> track : tracks) {
+                Object titleObj = track.get("title");
+
+                if (!(titleObj instanceof String))
+                    continue;
+
+                String title = (String) titleObj;
+
+                if (!isEnglishTitle(title))
+                    continue;
+
+                Object tagListObj = track.get("tag_list");
+
+                if (!(tagListObj instanceof String))
+                    continue;
+
+                String tagList = ((String) tagListObj).toLowerCase();
+                boolean genreFound = false;
+
+                for (String tag : tagList.split(",")) {
+                    String normalizedTag = tag.trim().toLowerCase();
+                    String tagNormalized = normalizedTag.replaceAll("[\\s&-]", "");
+
+                    // Use exact match on normalized strings OR check if tag contains genre name
+                    // This handles cases like "country music", "country pop", etc.
+                    if (normalizedTag.equals(genreLower) || tagNormalized.equals(genreNormalized) ||
+                        normalizedTag.contains(genreLower) || tagNormalized.contains(genreNormalized)) {
+                        genreFound = true;
+
+                        break;
+                    }
+				
+                    for (String alias : genreAliases) {
+                        if (normalizedTag.equals(alias) || normalizedTag.contains(alias) ||
+                            tagNormalized.contains(alias.replaceAll("[\\s&-]", ""))) {
+                            genreFound = true;
+
                             break;
-					}
-					
-					if (!genreFound) {
-						log.info("  Filtered out (genre not in tags): " + title + " | tags: " + tagList);
-						continue;
-					}
-					
-					log.info("  ✓ Included: " + title + " | tags: " + tagList);
-					filteredTracks.add(track);
+                        }
+                    }
+
+                    if (genreFound)
+                        break;
 				}
 				
-				log.info("Filtered to " + filteredTracks.size() + " tracks with English titles and genre in tags (from " + tracks.size() + " total)");
-				
-				// Sort by playback_count and limit
-				return filteredTracks.stream()
-					.sorted((a, b) -> {
-						long countA = ((Number) a.getOrDefault("playback_count", 0)).longValue();
-						long countB = ((Number) b.getOrDefault("playback_count", 0)).longValue();
-						return Long.compare(countB, countA);
-					})
-					.limit(limit)
-					.collect(java.util.stream.Collectors.toList());
+                if (!genreFound)
+                    continue;
+
+                filteredTracks.add(track);
 			}
-			
-			catch (HttpClientErrorException e) {
-				log.error("HTTP error for genre " + genreName + ": " + e.getStatusCode() + " - " + e.getMessage());
-				return new ArrayList<Map<String, Object>>();
-			}
-	
-			catch (Exception e) {
-				log.error("Error fetching tracks for genre " + genreName + ": " + e.getMessage());
-				e.printStackTrace();
-				return new ArrayList<Map<String, Object>>();
-			}
+							
+			log.info("Filtered tracks to " + filteredTracks.size() + " tracks with genre in tags");
+
+			return filteredTracks.stream()
+                .sorted((a, b) -> Long.compare(
+                    ((Number) b.getOrDefault("playback_count", 0)).longValue(),
+                    ((Number) a.getOrDefault("playback_count", 0)).longValue()))
+                .limit(limit)
+                .collect(java.util.stream.Collectors.toList());
+		}
+
+        catch (HttpClientErrorException e) {
+			log.error("HTTP error for genre " + genreName + ": " + e.getStatusCode() + " - " + e.getMessage());
+
+			return new ArrayList<Map<String, Object>>();
 		}
 
 		catch (Exception e) {
 			log.error("Error fetching tracks from genre tag " + genreName + ": " + e.getMessage());
 			e.printStackTrace();
+
 			return new ArrayList<Map<String, Object>>();
 		}
 	}
@@ -2993,14 +2873,6 @@ public class FeaturedContentService {
 	@PostConstruct
 	public void clearCachesOnStartup() {
 		log.info("Clearing daily caches on startup to ensure fresh data...");
-		/*cachedGenreOfTheDay = null;
-		cachedGenreDate = null;
-		cachedSongOfTheDay = null;
-		cachedSongDate = null;
-		cachedArtistOfTheDay = null;
-		cachedArtistDate = null;
-		cachedBuzzingTrack = null;
-		cachedBuzzingDate = null;*/
         clearCache();
 	}
 }
