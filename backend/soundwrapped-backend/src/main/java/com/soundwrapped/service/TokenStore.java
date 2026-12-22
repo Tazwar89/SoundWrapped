@@ -25,16 +25,21 @@ public class TokenStore {
 		if (existing != null) {
 			existing.setAccessToken(accessToken);
 			existing.setRefreshToken(refreshToken);
+
 			if (expiresInSeconds != null) {
 				// Update expiration time: refresh proactively 1 hour before expiration
 				int refreshBeforeSeconds = Math.max(3600, expiresInSeconds - 3600);
 				existing.setExpiresAt(java.time.LocalDateTime.now().plusSeconds(refreshBeforeSeconds));
-			} else {
+			}
+
+			else
 				// Default: refresh after 10 hours
 				existing.setExpiresAt(java.time.LocalDateTime.now().plusHours(10));
-			}
+
 			tokenRepository.save(existing);
-		} else {
+		}
+
+		else {
 			tokenRepository.deleteAll();
 			Token newToken = expiresInSeconds != null 
 				? new Token(accessToken, refreshToken, expiresInSeconds)
@@ -61,11 +66,13 @@ public class TokenStore {
 
 	public boolean hasValidToken() {
 		Optional<Token> token = getToken();
+
 		return token.isPresent() && !token.get().isExpired();
 	}
 
 	public boolean needsRefresh() {
 		Optional<Token> token = getToken();
+
 		return token.isEmpty() || token.get().isExpiredOrExpiringSoon();
 	}
 }
