@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, Music, User, BarChart3, MapPin, Home } from 'lucide-react'
+import { Menu, X, Music, User, Home } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { cn } from '../utils/cn'
 
@@ -11,10 +11,7 @@ const Header: React.FC = () => {
   const location = useLocation()
 
   const navigation = [
-    { name: 'Home', href: '/', icon: Home },
-    { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
-    { name: 'Wrapped', href: '/wrapped', icon: Music },
-    { name: 'Music Map', href: '/music-taste-map', icon: MapPin },
+    { name: 'Stats', href: '/', icon: Home },
   ]
 
   const isActive = (path: string) => location.pathname === path
@@ -40,17 +37,6 @@ const Header: React.FC = () => {
                 <Link
                   key={item.name}
                   to={item.href}
-                  onMouseEnter={() => {
-                    // Prefetch route on hover
-                    if (item.href === '/dashboard')
-                      import('../pages/DashboardPage')
-
-                    else if (item.href === '/wrapped')
-                      import('../pages/WrappedPage')
-
-                    else if (item.href === '/music-taste-map')
-                      import('../pages/MusicTasteMapPage')
-                  }}
                   className={cn(
                     'flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200',
                     isActive(item.href)
@@ -71,7 +57,7 @@ const Header: React.FC = () => {
               <div className="flex items-center space-x-4">
                 {/* User Profile */}
                 <Link
-                  to="/profile"
+                  to="/"
                   className="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-white/5 transition-colors"
                 >
                   {user?.profileImage ? (
@@ -136,17 +122,6 @@ const Header: React.FC = () => {
                   <Link
                     key={item.name}
                     to={item.href}
-                    onMouseEnter={() => {
-                      // Prefetch route on hover
-                      if (item.href === '/dashboard')
-                        import('../pages/DashboardPage')
-
-                      else if (item.href === '/wrapped')
-                        import('../pages/WrappedPage')
-
-                      else if (item.href === '/music-taste-map')
-                        import('../pages/MusicTasteMapPage')
-                    }}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
                       'flex items-center space-x-3 px-3 py-3 rounded-lg text-sm font-medium transition-all duration-200',
