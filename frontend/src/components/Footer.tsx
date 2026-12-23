@@ -10,7 +10,7 @@ const Footer: React.FC = () => {
           {/* Brand */}
           <div className="col-span-1 md:col-span-2">
             <div className="flex items-center space-x-2 mb-4">
-              <Music className="h-8 w-8 text-orange-500 group-hover:text-orange-400 transition-colors"/>
+              <Music className="h-8 w-8 text-orange-500 group-hover:text-orange-400 transition-colors" />
               <span className="text-2xl font-bold gradient-text">SoundWrapped</span>
             </div>
             <p className="text-slate-400 mb-4 max-w-md">
@@ -39,6 +39,8 @@ const Footer: React.FC = () => {
               </a>
               <a
                 href="mailto:tazwar.sikder@outlook.com"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
               >
                 <Mail className="h-5 w-5 text-slate-400" />
@@ -52,6 +54,7 @@ const Footer: React.FC = () => {
               Privacy Policy
             </Link>
           </div>
+        </div>
 
         <div className="border-t border-white/10 mt-8 pt-8">
           <div className="flex flex-col md:flex-row justify-between items-center">
