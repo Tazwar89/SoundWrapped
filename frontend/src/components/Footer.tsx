@@ -18,7 +18,7 @@ const Footer: React.FC = () => {
               Your musical journey, beautifully visualized.
             </p>
             <p className="text-slate-500 text-xs mb-6 max-w-md">
-              Music data, artist images, track artwork, and audio streams are provided by SoundCloud. SoundCloud is a trademark of SoundCloud Global Limited & Co. KG.
+              Listening data is provided by SoundCloud. SoundCloud is a trademark of SoundCloud Global Limited & Co. KG.
             </p>
             <div className="flex space-x-4">
               <a
