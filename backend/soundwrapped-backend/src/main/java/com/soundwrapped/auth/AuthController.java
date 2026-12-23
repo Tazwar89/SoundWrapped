@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,15 +19,18 @@ public class AuthController {
 	private final PlayRepository plays;
 	private final SoundCloudClient soundCloud;
 	private final String frontendUrl;
+	private final TransactionTemplate tx;
 
 	public AuthController(AuthService auth, AccountRepository accounts, AppSessionRepository sessions,
-			PlayRepository plays, SoundCloudClient soundCloud, @Value("${app.frontend-url}") String frontendUrl) {
+			PlayRepository plays, SoundCloudClient soundCloud, @Value("${app.frontend-url}") String frontendUrl,
+			TransactionTemplate tx) {
 		this.auth = auth;
 		this.accounts = accounts;
 		this.sessions = sessions;
 		this.plays = plays;
 		this.soundCloud = soundCloud;
 		this.frontendUrl = frontendUrl;
+		this.tx = tx;
 	}
 
 	@GetMapping("/api/auth/login")
@@ -35,9 +39,15 @@ public class AuthController {
 	}
 
 	@GetMapping("/callback")
-	public ResponseEntity<Void> callback(@RequestParam String code, @RequestParam String state) {
+	public ResponseEntity<Void> callback(@RequestParam(required = false) String code,
+			@RequestParam(required = false) String state) {
+		// A cancelled or denied login comes back without a code
+		String target = frontendUrl;
+
 		// After '#', the code never reaches server logs
-		String target = frontendUrl + "/#code=" + auth.callback(code, state);
+		if (code != null && state != null)
+			target += "/#code=" + auth.callback(code, state);
+
 		return ResponseEntity.status(302).location(URI.create(target)).build();
 	}
 
@@ -66,8 +76,14 @@ public class AuthController {
 		catch (Exception ignored) {
 			// Delete our copy even if SoundCloud can't be reached
 		}
-		accounts.deleteById(urn);
-		plays.deleteByAccountUrn(urn);
-		sessions.deleteByAccountUrn(urn);
+
+		// All or nothing. The account goes first (flushed) so an in-flight poll
+		// either finishes before the plays are deleted or writes nothing
+		tx.executeWithoutResult(status -> {
+			accounts.deleteById(urn);
+			accounts.flush();
+			plays.deleteByAccountUrn(urn);
+			sessions.deleteByAccountUrn(urn);
+		});
 	}
 }

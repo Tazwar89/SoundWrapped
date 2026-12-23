@@ -58,7 +58,7 @@ export default function StatsPage() {
         {(['week', 'month', 'all'] as Range[]).map((r) => (
           <button key={r} onClick={() => setRange(r)}
             className={r === range ? 'text-orange-400 font-bold' : ''}>
-            {r === 'all' ? 'All time' : `This ${r}`}
+            {r === 'all' ? 'All time' : r === 'week' ? 'Last 7 days' : 'Last 30 days'}
           </button>
         ))}
       </div>

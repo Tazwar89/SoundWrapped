@@ -7,7 +7,7 @@ export function shareCard(range: string, artists: string[]) {
   g.fillRect(0, 0, 1080, 1920)
   g.fillStyle = '#f97316'
   g.font = 'bold 72px sans-serif'
-  g.fillText(range === 'all' ? 'My top artists' : `My top artists this ${range}`, 80, 300, 920)
+  g.fillText(range === 'all' ? 'My top artists' : `My top artists, last ${range === 'week' ? 7 : 30} days`, 80, 300, 920)
   g.fillStyle = '#ffffff'
   g.font = '56px sans-serif'
   artists.forEach((name, i) => g.fillText(`${i + 1}. ${name}`, 80, 520 + i * 160, 920))
