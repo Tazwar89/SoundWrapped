@@ -8,5 +8,5 @@ public interface AccountRepository extends JpaRepository<Account, String> {
 	// Updates one column, so the poller can't overwrite freshly refreshed tokens
 	@Transactional @Modifying
 	@Query("update Account a set a.lastSnapshot = :snapshot where a.urn = :urn")
-	void saveSnapshot(@Param("urn") String urn, @Param("snapshot") String snapshot);
+	int saveSnapshot(@Param("urn") String urn, @Param("snapshot") String snapshot);
 }

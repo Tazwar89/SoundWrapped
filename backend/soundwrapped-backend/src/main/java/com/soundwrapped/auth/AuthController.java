@@ -61,11 +61,13 @@ public class AuthController {
 	public void delete(@RequestAttribute("urn") String urn) {
 		try {
 			soundCloud.disconnect(auth.accessToken(urn));
-		} catch (Exception ignored) {
+		}
+
+		catch (Exception ignored) {
 			// Delete our copy even if SoundCloud can't be reached
 		}
+		accounts.deleteById(urn);
 		plays.deleteByAccountUrn(urn);
 		sessions.deleteByAccountUrn(urn);
-		accounts.deleteById(urn);
 	}
 }
