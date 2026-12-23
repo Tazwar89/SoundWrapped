@@ -41,6 +41,9 @@ public class HistoryPoller {
 		List<String> now = new ArrayList<>();
 		soundCloud.recentlyPlayed(auth.accessToken(account.urn))
 				.forEach(t -> now.add(t.path("urn").asText()));
+
+		if (now.isEmpty())
+				return;
 		// The first poll only sets a baseline: we don't know when those were played
 		if (account.lastSnapshot != null) {
 			Instant seen = Instant.now();
@@ -52,9 +55,6 @@ public class HistoryPoller {
 				play.observedAt = seen;
 				plays.save(play);
 			}
-
-			if (now.isEmpty())
-				return;
 		}
 
         accounts.saveSnapshot(account.urn, String.join(",", now));
