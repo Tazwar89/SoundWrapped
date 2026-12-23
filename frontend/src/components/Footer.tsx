@@ -46,60 +46,12 @@ const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h3 className="text-lg font-semibold text-slate-200 mb-4">Quick Links</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/dashboard" className="text-slate-400 hover:text-white transition-colors">
-                  Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link to="/wrapped" className="text-slate-400 hover:text-white transition-colors">
-                  Your Wrapped
-                </Link>
-              </li>
-              <li>
-                <Link to="/music-taste-map" className="text-slate-400 hover:text-white transition-colors">
-                  Music Taste Map
-                </Link>
-              </li>
-              <li>
-                <Link to="/profile" className="text-slate-400 hover:text-white transition-colors">
-                  Profile
-                </Link>
-              </li>
-            </ul>
+          {/* Links */}
+          <div className="col-span-1 md:col-span-2 flex flex-col space-y-2">
+            <Link to="/privacy" className="text-slate-400 hover:text-white transition-colors">
+              Privacy Policy
+            </Link>
           </div>
-
-          {/* Support */}
-          <div>
-            <h3 className="text-lg font-semibold text-slate-200 mb-4">Support</h3>
-            <ul className="space-y-2">
-              <li>
-                <a href="#" className="text-slate-400 hover:text-white transition-colors">
-                  Help Center
-                </a>
-              </li>
-              <li>
-                <a href="#" className="text-slate-400 hover:text-white transition-colors">
-                  Privacy Policy
-                </a>
-              </li>
-              <li>
-                <a href="#" className="text-slate-400 hover:text-white transition-colors">
-                  Terms of Service
-                </a>
-              </li>
-              <li>
-                <a href="#" className="text-slate-400 hover:text-white transition-colors">
-                  Contact Us
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
 
         <div className="border-t border-white/10 mt-8 pt-8">
           <div className="flex flex-col md:flex-row justify-between items-center">
