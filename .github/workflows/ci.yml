@@ -97,15 +97,7 @@ jobs:
 
     - name: Run frontend tests
       working-directory: ./frontend
-      run: npm test -- --run --coverage
-
-    - name: Upload coverage to Codecov
-      if: success()
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./frontend/coverage/lcov.info
-        flags: frontend
-        fail_ci_if_error: false
+      run: npm test -- --run
 
   # Build and Push Docker Images (on main branch)
   build-and-push:
@@ -146,12 +138,3 @@ jobs:
         tags: |
           ${{ secrets.DOCKER_USERNAME }}/soundwrapped-backend:latest
           ${{ secrets.DOCKER_USERNAME }}/soundwrapped-backend:${{ github.sha }}
-
-    - name: Build and push frontend image (when ready)
-      uses: docker/build-push-action@v5
-      with:
-        context: ./frontend
-        push: true
-        tags: |
-          ${{ secrets.DOCKER_USERNAME }}/soundwrapped-frontend:latest
-          ${{ secrets.DOCKER_USERNAME }}/soundwrapped-frontend:${{ github.sha }}
