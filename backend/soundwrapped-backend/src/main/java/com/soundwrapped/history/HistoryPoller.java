@@ -52,6 +52,9 @@ public class HistoryPoller {
 				play.observedAt = seen;
 				plays.save(play);
 			}
+
+			if (now.isEmpty())
+				return;
 		}
 
         accounts.saveSnapshot(account.urn, String.join(",", now));
