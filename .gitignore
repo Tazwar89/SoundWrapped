@@ -9,3 +9,8 @@ dist/
 # macOS system files
 .DS_Store
 */.DS_Store
+# capture-rate inputs and caches
+plays.csv
+ignore.txt
+__pycache__/scrobbles.csv
+gate-a-signoff.txt

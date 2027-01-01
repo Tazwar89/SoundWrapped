@@ -1,17 +1,14 @@
-# SoundCloud API Configuration
+# Copy to backend/soundwrapped-backend/.env and fill in
+
+# SoundCloud app
 SOUNDCLOUD_CLIENT_ID=your_soundcloud_client_id_here
 SOUNDCLOUD_CLIENT_SECRET=your_soundcloud_client_secret_here
 REDIRECT_URI=http://localhost:8080/callback
 
-# Database Configuration
-POSTGRES_DB=postgres
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
+# Frontend origin (CORS and the post-login redirect)
+APP_FRONTEND_BASE_URL=http://localhost:3000
 
-# Spring Boot Configuration (PostgreSQL)
-SPRING_PROFILES_ACTIVE=default
+# PostgreSQL (matches the db service in docker-compose.yml)
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/postgres
 SPRING_DATASOURCE_USERNAME=postgres
 SPRING_DATASOURCE_PASSWORD=postgres
-SPRING_JPA_HIBERNATE_DDL_AUTO=update
-SPRING_JPA_SHOW_SQL=false

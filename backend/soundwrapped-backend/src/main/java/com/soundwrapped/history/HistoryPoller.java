@@ -35,7 +35,7 @@ public class HistoryPoller {
 			}
 
 			catch (Exception e) {
-				log.warn("Poll failed: {}", e.getClass().getSimpleName());
+				log.warn("Poll failed for {}: {}", account.urn, e.getClass().getSimpleName());
 			}
 		}
 	}
