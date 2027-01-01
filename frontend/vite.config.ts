@@ -56,9 +56,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'query-vendor': ['@tanstack/react-query'],
           'ui-vendor': ['framer-motion', 'lucide-react'],
-          'chart-vendor': ['recharts'],
         },
       },
     },
